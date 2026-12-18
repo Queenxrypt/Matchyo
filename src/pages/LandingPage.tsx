@@ -37,7 +37,7 @@ export function LandingPage() {
           </div>
 
           <p id="hero-availability" className="mt-5 text-sm text-grey">
-            Hackathon listings and accounts are coming soon.
+            Hackathon listings are coming soon.
           </p>
         </div>
 

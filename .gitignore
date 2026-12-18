@@ -17,6 +17,7 @@ dist-ssr
 
 # Local conversation exports
 matchyofeedback*.txt
+claudefeedback*.txt
 
 # Local design reference (kept out of the repository)
 matchyo-design-reference.png

@@ -1,0 +1,31 @@
+import { createContext, useContext } from 'react'
+import type { Session, User } from '@supabase/supabase-js'
+
+/**
+ * - `loading`: the stored session is still being restored (first render after a reload).
+ * - `unconfigured`: Supabase env variables are missing, so auth can't run.
+ */
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unconfigured'
+
+export type AuthResult = { ok: true } | { ok: false; message: string }
+
+export type SignUpResult =
+  | { ok: true; needsEmailConfirmation: boolean }
+  | { ok: false; message: string }
+
+export type AuthContextValue = {
+  status: AuthStatus
+  session: Session | null
+  user: User | null
+  signIn: (email: string, password: string) => Promise<AuthResult>
+  signUp: (email: string, password: string) => Promise<SignUpResult>
+  signOut: () => Promise<AuthResult>
+}
+
+export const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function useAuth(): AuthContextValue {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('useAuth must be used inside <AuthProvider>')
+  return value
+}

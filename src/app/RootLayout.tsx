@@ -1,9 +1,40 @@
 import { Link, Outlet } from 'react-router-dom'
-import { Button } from '../components/Button'
+import { useAuth } from '../auth/AuthContext'
+import { ButtonRouteLink } from '../components/Button'
 import { Container } from '../components/Container'
+import { SignOutButton } from '../components/SignOutButton'
 import { Wordmark } from '../components/Wordmark'
 
 const currentYear = new Date().getFullYear()
+
+function HeaderActions() {
+  const { status } = useAuth()
+
+  // Reserve the space while the session is restored to avoid a flash of the wrong buttons.
+  if (status === 'loading') return <div className="h-8 w-40" aria-hidden="true" />
+
+  if (status === 'authenticated') {
+    return (
+      <div className="flex items-center gap-2 sm:gap-3">
+        <ButtonRouteLink to="/dashboard" variant="primary" size="sm">
+          Dashboard
+        </ButtonRouteLink>
+        <SignOutButton variant="outline" size="sm" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2 sm:gap-3">
+      <ButtonRouteLink to="/login" variant="outline" size="sm" className="hidden sm:inline-flex">
+        Log in
+      </ButtonRouteLink>
+      <ButtonRouteLink to="/signup" variant="primary" size="sm">
+        Get started
+      </ButtonRouteLink>
+    </div>
+  )
+}
 
 export function RootLayout() {
   return (
@@ -43,16 +74,7 @@ export function RootLayout() {
             </ul>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:block">
-              <Button variant="outline" size="sm" comingSoon>
-                Log in
-              </Button>
-            </div>
-            <Button variant="primary" size="sm" comingSoon>
-              Get started
-            </Button>
-          </div>
+          <HeaderActions />
         </Container>
       </header>
 

@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
 
 type ButtonVariant = 'primary' | 'outline'
 type ButtonSize = 'sm' | 'md'
@@ -9,7 +10,7 @@ type StyleProps = {
 }
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-colors'
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60'
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-orange text-ink hover:bg-coral',
@@ -86,4 +87,11 @@ type ButtonLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & StyleProps
 /** A working link styled as a button (e.g. same-page anchors). */
 export function ButtonLink({ variant, size, className = '', ...props }: ButtonLinkProps) {
   return <a className={classes({ variant, size }, className)} {...props} />
+}
+
+type ButtonRouteLinkProps = LinkProps & StyleProps
+
+/** An in-app route link (client-side navigation) styled as a button. */
+export function ButtonRouteLink({ variant, size, className = '', ...props }: ButtonRouteLinkProps) {
+  return <Link className={classes({ variant, size }, className)} {...props} />
 }

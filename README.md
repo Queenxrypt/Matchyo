@@ -6,7 +6,7 @@ Matchyo is an AI-powered hackathon teammate discovery and matching platform. Par
 
 Built for the Fireworks Ultra-fast Buildathon (Indie track).
 
-> **Status:** project foundation only. The landing page, routing, styling tokens and Supabase client configuration are in place. Authentication, the database schema, the AI interview, matching, connections and the admin dashboard have not been implemented yet.
+> **Status:** foundation and authentication. The landing page, routing, styling tokens, Supabase client and email/password authentication (sign-up, login, logout, persistent sessions, protected routes) are in place. The database schema, hackathons, the AI interview, matching, connections and the admin dashboard have not been implemented yet.
 
 See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the full product scope.
 
@@ -39,7 +39,24 @@ The app runs at http://localhost:5173.
 | `npm run dev` | Start the Vite development server |
 | `npm run build` | Type-check (`tsc -b`) and build for production into `dist/` |
 | `npm run lint` | Lint with oxlint |
+| `npm run typecheck` | Type-check with `tsc -b` |
+| `npm test` | Run unit and component tests (Vitest, no network) |
+| `npm run test:integration` | Run auth tests against the live Supabase project in `.env.local` (creates one `matchyo-e2e-<timestamp>@example.com` test account per run) |
 | `npm run preview` | Preview the production build locally |
+
+## Authentication
+
+Matchyo uses Supabase Auth with email and password.
+
+| Route | Access |
+|---|---|
+| `/` | Public |
+| `/login`, `/signup` | Signed-out users only; signed-in users are redirected to the dashboard |
+| `/dashboard` | Signed-in users only; others are redirected to `/login` and returned afterwards |
+
+- `src/auth/AuthProvider.tsx` mirrors the Supabase session via `onAuthStateChange`. Sessions persist in `localStorage` and are restored on reload.
+- Route guards are a navigation convenience, not a security boundary. Data access will be enforced with Row Level Security.
+- Email confirmation is currently disabled in the Supabase project. If it is re-enabled, sign-up shows a "check your inbox" message instead of signing the user in.
 
 ## Environment variables
 
@@ -59,9 +76,11 @@ api/              Server-side Vercel functions (reserved; Fireworks calls go her
 public/           Static assets
 src/
   app/            Router and root layout
+  auth/           Auth context, provider, route guards, validation and error mapping
   components/     Reusable UI components
   lib/            Environment access and Supabase browser client
   pages/          Page-level components
+  test/           Test setup
 ```
 
 ## Fireworks Nexus vs. Fireworks AI

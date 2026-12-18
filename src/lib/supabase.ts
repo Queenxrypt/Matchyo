@@ -27,7 +27,16 @@ export function getSupabase(): SupabaseClient {
   const result = readPublicEnv()
   if (!result.ok) throw new SupabaseConfigError(result.missing)
 
-  client = createClient(result.env.supabaseUrl, result.env.supabasePublishableKey)
+  client = createClient(result.env.supabaseUrl, result.env.supabasePublishableKey, {
+    auth: {
+      // Keep the session in localStorage so it survives page reloads, and
+      // refresh the access token before it expires. Passwords are never stored
+      // by Matchyo; Supabase Auth handles credentials.
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+  })
   return client
 }
 
