@@ -1,0 +1,89 @@
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent } from 'react'
+
+type ButtonVariant = 'primary' | 'outline'
+type ButtonSize = 'sm' | 'md'
+
+type StyleProps = {
+  variant?: ButtonVariant
+  size?: ButtonSize
+}
+
+const base =
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-colors'
+
+const variants: Record<ButtonVariant, string> = {
+  primary: 'bg-orange text-ink hover:bg-coral',
+  outline: 'border border-warm-white/35 text-warm-white hover:border-warm-white/70',
+}
+
+const sizes: Record<ButtonSize, string> = {
+  sm: 'px-4 py-1.5 text-sm',
+  md: 'px-6 py-3 text-[0.95rem]',
+}
+
+// Unfinished features keep brand colours but are inert, with a visible "Soon" badge.
+const comingSoonVariants: Record<ButtonVariant, string> = {
+  primary: 'cursor-not-allowed bg-orange text-ink',
+  outline: 'cursor-not-allowed border border-warm-white/35 text-warm-white/80',
+}
+
+const soonBadge: Record<ButtonVariant, string> = {
+  primary: 'bg-ink/15 text-ink/80',
+  outline: 'bg-warm-white/10 text-grey',
+}
+
+function classes({ variant = 'primary', size = 'md' }: StyleProps, extra = '') {
+  return `${base} ${variants[variant]} ${sizes[size]} ${extra}`
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+  StyleProps & {
+    /** Marks a feature that is not built yet: visibly dimmed, announced, and inert. */
+    comingSoon?: boolean
+  }
+
+export function Button({
+  variant,
+  size,
+  comingSoon = false,
+  className = '',
+  type = 'button',
+  onClick,
+  children,
+  ...props
+}: ButtonProps) {
+  if (comingSoon) {
+    const v = variant ?? 'primary'
+    const block = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault()
+    return (
+      <button
+        type="button"
+        aria-disabled="true"
+        title="Coming soon"
+        onClick={block}
+        className={`${base} ${sizes[size ?? 'md']} ${comingSoonVariants[v]} ${className}`}
+        {...props}
+      >
+        {children}
+        <span
+          className={`rounded-full px-1.5 py-px text-[0.6rem] font-semibold tracking-wider uppercase ${soonBadge[v]}`}
+        >
+          <span className="sr-only">(coming </span>Soon<span className="sr-only">)</span>
+        </span>
+      </button>
+    )
+  }
+
+  return (
+    <button type={type} onClick={onClick} className={classes({ variant, size }, className)} {...props}>
+      {children}
+    </button>
+  )
+}
+
+type ButtonLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & StyleProps
+
+/** A working link styled as a button (e.g. same-page anchors). */
+export function ButtonLink({ variant, size, className = '', ...props }: ButtonLinkProps) {
+  return <a className={classes({ variant, size }, className)} {...props} />
+}

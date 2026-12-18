@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="0.15" cy="0.95" r="1">
+      <stop offset="0" stop-color="#FF6D29"/>
+      <stop offset="0.35" stop-color="#6D261F"/>
+      <stop offset="0.75" stop-color="#270A0A"/>
+      <stop offset="1" stop-color="#161316"/>
+    </radialGradient>
+    <linearGradient id="swoosh" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#F15A3A"/>
+      <stop offset="1" stop-color="#FF6D29"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <path d="M17 41 V23 M17 29 a7 7 0 0 1 14 0 V41 M31 29 a7 7 0 0 1 14 0 V41"
+        fill="none" stroke="#FFE2D2" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13 51 C 26 45, 38 41, 52 39 C 40 43.5, 27 48, 13 51 Z" fill="url(#swoosh)"/>
+</svg>

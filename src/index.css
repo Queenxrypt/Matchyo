@@ -1,0 +1,123 @@
+@import 'tailwindcss';
+
+/* Matchyo brand tokens — dark-first identity (see CLAUDE.md and the brand board). */
+@theme {
+  --color-ink: #161316;
+  --color-deep-burgundy: #270a0a;
+  --color-burgundy: #6d261f;
+  --color-orange: #ff6d29;
+  --color-coral: #f15a3a;
+  --color-warm-white: #ffe2d2;
+  --color-grey: #bababa;
+
+  /* Brand faces first (used if installed locally), then the loaded web fonts. */
+  --font-display: 'Neue Montreal', 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Helvetica Neue', 'Inter', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  /* The wordmark always uses Manrope so the logo renders consistently everywhere. */
+  --font-logo: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ink);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-ink);
+    color: var(--color-warm-white);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--color-orange);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 3px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Horizon glow: layered dark background with an orange planetary rim rising
+ * from the bottom-right, as in the "Brand in use" hero reference.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .horizon {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    /* Layers, top to bottom: orange core glow, burgundy halo around it (so the
+     * glow steps orange -> burgundy -> ink), burgundy wash top-right, deep
+     * burgundy pooling bottom-left, and the ink-to-deep-burgundy base. */
+    background:
+      radial-gradient(ellipse 55% 50% at 92% 100%, rgb(255 109 41 / 0.26), transparent 70%),
+      radial-gradient(ellipse 95% 85% at 85% 100%, rgb(109 38 31 / 0.5), transparent 72%),
+      radial-gradient(ellipse 70% 60% at 100% 0%, rgb(109 38 31 / 0.4), transparent 70%),
+      radial-gradient(ellipse 60% 55% at 0% 100%, rgb(39 10 10 / 0.9), transparent 75%),
+      linear-gradient(180deg, var(--color-ink) 0%, #1d0d0e 50%, var(--color-deep-burgundy) 100%);
+  }
+
+  /*
+   * The dark body of the "planet". Only its upper-left rim enters the frame:
+   * a thin bright edge, an inner warm glow just below it, and haze above.
+   */
+  /* Positioned from the bottom-right so the arc meets the right edge and the
+   * bottom edge at roughly the same proportions as the reference. */
+  .horizon-planet {
+    position: absolute;
+    width: 1032px;
+    height: 1032px;
+    right: -576px;
+    bottom: -928px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle at 50% 50%,
+      var(--color-deep-burgundy) 58%,
+      #4a1a16 72%,
+      var(--color-burgundy) 84%,
+      #a5381c 92%,
+      var(--color-coral) 97%,
+      var(--color-orange) 100%
+    );
+    box-shadow:
+      0 0 0 1px rgb(255 210 180 / 0.9),
+      0 0 16px 3px rgb(255 109 41 / 0.9),
+      0 0 70px 20px rgb(255 109 41 / 0.42),
+      inset 0 0 50px 10px rgb(255 109 41 / 0.75);
+  }
+
+  /* Arc geometry per breakpoint: enters the right edge low and meets the
+   * bottom edge near the middle, staying below the hero content. */
+  @media (min-width: 768px) {
+    .horizon-planet {
+      width: 1736px;
+      height: 1736px;
+      right: -968px;
+      bottom: -1610px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .horizon-planet {
+      width: 2542px;
+      height: 2542px;
+      right: -1431px;
+      bottom: -2332px;
+    }
+  }
+}

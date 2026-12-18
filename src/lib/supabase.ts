@@ -1,0 +1,36 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { readPublicEnv } from './env'
+
+/**
+ * Browser Supabase client.
+ *
+ * Uses only the project URL and the public publishable key. Access control is
+ * enforced by Row Level Security in the database, not by this client.
+ * Privileged operations (service-role key, Fireworks AI) run server-side only.
+ */
+
+let client: SupabaseClient | null = null
+
+export class SupabaseConfigError extends Error {
+  readonly missing: string[]
+
+  constructor(missing: string[]) {
+    super(`Supabase is not configured. Missing: ${missing.join(', ')}. See .env.example.`)
+    this.name = 'SupabaseConfigError'
+    this.missing = missing
+  }
+}
+
+export function getSupabase(): SupabaseClient {
+  if (client) return client
+
+  const result = readPublicEnv()
+  if (!result.ok) throw new SupabaseConfigError(result.missing)
+
+  client = createClient(result.env.supabaseUrl, result.env.supabasePublishableKey)
+  return client
+}
+
+export function isSupabaseConfigured(): boolean {
+  return readPublicEnv().ok
+}
