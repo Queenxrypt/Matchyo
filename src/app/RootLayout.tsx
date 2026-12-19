@@ -37,6 +37,9 @@ function HeaderActions() {
 }
 
 export function RootLayout() {
+  const { status, isAdmin } = useAuth()
+  const signedIn = status === 'authenticated'
+
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -55,22 +58,29 @@ export function RootLayout() {
           <nav aria-label="Main" className="hidden md:block">
             <ul className="flex items-center gap-8 text-sm text-warm-white/85">
               <li>
-                <span
-                  aria-disabled="true"
-                  title="Coming soon"
-                  className="inline-flex cursor-not-allowed items-center gap-2 text-warm-white/50"
-                >
+                <Link to="/hackathons" className="rounded-sm transition-colors hover:text-orange">
                   Hackathons
-                  <span className="rounded-full border border-warm-white/15 px-1.5 py-px text-[0.65rem] font-medium tracking-wide text-grey uppercase">
-                    Soon
-                  </span>
-                </span>
+                </Link>
               </li>
               <li>
                 <a href="/#how-it-works" className="rounded-sm transition-colors hover:text-orange">
                   How it works
                 </a>
               </li>
+              {signedIn && (
+                <li>
+                  <Link to="/my-hackathons" className="rounded-sm transition-colors hover:text-orange">
+                    My hackathons
+                  </Link>
+                </li>
+              )}
+              {isAdmin === true && (
+                <li>
+                  <Link to="/admin/hackathons" className="rounded-sm transition-colors hover:text-orange">
+                    Admin
+                  </Link>
+                </li>
+              )}
             </ul>
           </nav>
 

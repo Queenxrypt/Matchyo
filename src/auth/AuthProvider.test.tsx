@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   configured: true,
   listener: null as null | ((event: string, session: unknown) => void),
   unsubscribe: () => {},
+  adminRows: [] as Array<{ user_id: string }>,
   signInWithPassword: (() => Promise.resolve({ data: {}, error: null })) as (
     args: unknown,
   ) => Promise<{ data: unknown; error: unknown }>,
@@ -32,6 +33,13 @@ vi.mock('../lib/supabase', () => ({
       signUp: (args: unknown) => fake.signUp(args),
       signOut: (args: unknown) => fake.signOut(args),
     },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          limit: () => Promise.resolve({ data: fake.adminRows, error: null }),
+        }),
+      }),
+    }),
   }),
 }))
 
@@ -53,6 +61,7 @@ function emit(event: AuthChangeEvent, next: Session | null) {
 beforeEach(() => {
   fake.configured = true
   fake.listener = null
+  fake.adminRows = []
 })
 
 afterEach(() => {
@@ -91,11 +100,32 @@ describe('AuthProvider', () => {
     expect(unsubscribe).toHaveBeenCalled()
   })
 
-  it('reports unconfigured when env variables are missing', async () => {
+  it('treats an unconfigured backend as signed out', async () => {
     fake.configured = false
     render(<AuthProvider><Probe /></AuthProvider>)
     expect(screen.getByTestId('status').textContent).toBe('unconfigured')
     await expect(latest.signIn('a@b.co', 'x')).resolves.toMatchObject({ ok: false })
+  })
+
+  it('marks administrators using their admin_roles row', async () => {
+    fake.adminRows = [{ user_id: 'u1' }]
+    render(<AuthProvider><Probe /></AuthProvider>)
+    emit('INITIAL_SESSION', session)
+    await waitFor(() => expect(latest.isAdmin).toBe(true))
+  })
+
+  it('leaves isAdmin false for accounts without an admin_roles row', async () => {
+    render(<AuthProvider><Probe /></AuthProvider>)
+    emit('INITIAL_SESSION', session)
+    await waitFor(() => expect(latest.isAdmin).toBe(false))
+  })
+
+  it('resets isAdmin when the user signs out', async () => {
+    render(<AuthProvider><Probe /></AuthProvider>)
+    emit('INITIAL_SESSION', session)
+    await waitFor(() => expect(latest.isAdmin).toBe(false))
+    emit('SIGNED_OUT', null)
+    await waitFor(() => expect(latest.isAdmin).toBe(false))
   })
 
   it('trims the email and maps sign-in errors', async () => {

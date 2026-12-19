@@ -1,4 +1,4 @@
-import { Button, ButtonLink } from '../components/Button'
+import { ButtonLink, ButtonRouteLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { BoltIcon, FeatureTile, LayersIcon, PeopleIcon } from '../components/FeatureTile'
 import { HorizonGlow } from '../components/HorizonGlow'
@@ -27,18 +27,14 @@ export function LandingPage() {
           </p>
 
           <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Button variant="primary" comingSoon aria-describedby="hero-availability">
+            <ButtonRouteLink to="/hackathons" variant="primary">
               Explore hackathons
               <span aria-hidden="true">→</span>
-            </Button>
+            </ButtonRouteLink>
             <ButtonLink variant="outline" href="#how-it-works">
               How it works
             </ButtonLink>
           </div>
-
-          <p id="hero-availability" className="mt-5 text-sm text-grey">
-            Hackathon listings are coming soon.
-          </p>
         </div>
 
         <div id="how-it-works" className="scroll-mt-24">

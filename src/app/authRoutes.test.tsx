@@ -29,7 +29,7 @@ function FakeAuthProvider({
   children,
 }: {
   initial: AuthStatus
-  backend: Partial<Backend>
+  backend: Partial<Backend> & { isAdmin?: boolean | null }
   children: ReactNode
 }) {
   const [status, setStatusState] = useState<AuthStatus>(initial)
@@ -43,6 +43,7 @@ function FakeAuthProvider({
       status,
       session: current,
       user: current?.user ?? null,
+      isAdmin: backend.isAdmin ?? false,
       signIn: async (email, password) => {
         const result = backend.signIn ? await backend.signIn(email, password) : { ok: true as const }
         if (result.ok) setStatusState('authenticated')

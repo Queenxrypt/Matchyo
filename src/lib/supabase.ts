@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from './database.types'
 import { readPublicEnv } from './env'
 
 /**
@@ -9,7 +10,9 @@ import { readPublicEnv } from './env'
  * Privileged operations (service-role key, Fireworks AI) run server-side only.
  */
 
-let client: SupabaseClient | null = null
+export type MatchyoSupabaseClient = SupabaseClient<Database>
+
+let client: MatchyoSupabaseClient | null = null
 
 export class SupabaseConfigError extends Error {
   readonly missing: string[]
@@ -21,13 +24,13 @@ export class SupabaseConfigError extends Error {
   }
 }
 
-export function getSupabase(): SupabaseClient {
+export function getSupabase(): MatchyoSupabaseClient {
   if (client) return client
 
   const result = readPublicEnv()
   if (!result.ok) throw new SupabaseConfigError(result.missing)
 
-  client = createClient(result.env.supabaseUrl, result.env.supabasePublishableKey, {
+  client = createClient<Database>(result.env.supabaseUrl, result.env.supabasePublishableKey, {
     auth: {
       // Keep the session in localStorage so it survives page reloads, and
       // refresh the access token before it expires. Passwords are never stored

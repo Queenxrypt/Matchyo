@@ -17,6 +17,11 @@ export type AuthContextValue = {
   status: AuthStatus
   session: Session | null
   user: User | null
+  /**
+   * Whether this account is a Matchyo administrator, decided by the
+   * admin_roles table. null while the check is still in flight.
+   */
+  isAdmin: boolean | null
   signIn: (email: string, password: string) => Promise<AuthResult>
   signUp: (email: string, password: string) => Promise<SignUpResult>
   signOut: () => Promise<AuthResult>
