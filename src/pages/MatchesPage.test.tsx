@@ -115,11 +115,42 @@ describe('MatchesPage', () => {
     expect(screen.getByRole('link', { name: 'Back to the hackathon' }).getAttribute('href')).toBe('/hackathons/alpha-athon')
   })
 
-  it('notes when there are only a few eligible participants so far', async () => {
+  it('uses singular wording when exactly one other participant is eligible', async () => {
     mockLoad.mockResolvedValue({ ok: true, data: ready([strong]) })
     renderPage()
-    expect(await screen.findByText(/Only 1 other participant has confirmed a profile so far/)).toBeTruthy()
+    expect(
+      await screen.findByText(
+        'There’s 1 other participant with a confirmed profile in this hackathon so far. More teammates will appear here as more people complete their profiles.',
+      ),
+    ).toBeTruthy()
     expect(screen.getByText('Ada')).toBeTruthy()
+  })
+
+  it('uses plural wording with the actual count when two other participants are eligible', async () => {
+    mockLoad.mockResolvedValue({ ok: true, data: ready([strong, weak]) })
+    renderPage()
+    expect(
+      await screen.findByText(
+        'There are 2 other participants with confirmed profiles in this hackathon so far. More teammates will appear here as more people complete their profiles.',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/There’s 1 other participant/)).toBeNull()
+  })
+
+  it('shows no low-participant message once there are enough recommendations', async () => {
+    const third = candidate('33333333-cccc-0000-0000-000000000000', 'Grace', { skills: ['Go'] })
+    mockLoad.mockResolvedValue({ ok: true, data: ready([strong, weak, third]) })
+    renderPage()
+    await screen.findByText('Grace')
+    expect(screen.queryByText(/with a confirmed profile in this hackathon so far/)).toBeNull()
+    expect(screen.queryByText(/with confirmed profiles in this hackathon so far/)).toBeNull()
+  })
+
+  it('shows the empty state, not the low-participant message, when nobody else is eligible', async () => {
+    mockLoad.mockResolvedValue({ ok: true, data: ready([]) })
+    renderPage()
+    await screen.findByText(/No other participants in this hackathon have confirmed/)
+    expect(screen.queryByText(/in this hackathon so far/)).toBeNull()
   })
 
   it('asks for a confirmed profile before showing matches', async () => {

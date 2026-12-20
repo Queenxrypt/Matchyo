@@ -126,8 +126,10 @@ export function MatchesPage() {
           {data.matches.length < FEW_MATCHES && (
             <div className="mt-8 max-w-xl">
               <FormAlert tone="info">
-                Only {data.matches.length} other participant{data.matches.length === 1 ? ' has' : 's have'}{' '}
-                confirmed a profile so far. More recommendations will appear as others confirm theirs.
+                {data.matches.length === 1
+                  ? `There’s ${data.matches.length} other participant with a confirmed profile in this hackathon so far.`
+                  : `There are ${data.matches.length} other participants with confirmed profiles in this hackathon so far.`}{' '}
+                More teammates will appear here as more people complete their profiles.
               </FormAlert>
             </div>
           )}

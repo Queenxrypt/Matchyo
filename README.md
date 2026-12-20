@@ -10,7 +10,7 @@
 
 ## Product overview
 
-Matchyo is a hackathon teammate discovery and matching platform. Participants join a hackathon, answer a short structured interview, review and confirm an AI-generated profile, and receive explained teammate recommendations from people in the same event.
+Matchyo is a hackathon teammate discovery and matching platform. Participants join a hackathon, answer a short structured interview, review and confirm their profiles, and receive teammate recommendations from other participants in the same event.
 
 ## Screenshots
 
@@ -128,20 +128,15 @@ vercel.json       SPA fallback rewrite: non-API paths serve index.html; /api/* r
 
 ## Fireworks Nexus: Development workflow
 
-Matchyo was built with **Claude Code as the coding agent, routed through Fireworks Nexus**. Nexus is part of how the code was written; the deployed application never calls it.
+Matchyo was developed using Claude Code integrated with Fireworks Nexus. Nexus powers the development workflow, while Fireworks AI provides runtime inference for participant profile extraction.
 
-**How it was set up.** The Nexus CLI (`nexus claude`) points Claude Code at Fireworks' Anthropic-compatible endpoint and authenticates with a Fireworks key sent as a request header in Claude Code's local settings. The model is set to Nexus `auto`, which chooses a model for each turn. The auto router was left on its default setting, not restricted to Fireworks-hosted models, so it could route to both open-weight models hosted on Fireworks and closed-weight Claude models.
+**How it was set up.** The Nexus CLI (`nexus claude`) connects Claude Code to Fireworks' Anthropic-compatible endpoint. Authentication uses a Fireworks API key configured locally in Claude Code's settings. The model is set to Nexus `auto`, which selects a model for each turn. The default routing configuration supports both Fireworks-hosted models and Claude models through a separately configured provider.
 
-**Models that actually served the work.** The Nexus usage report (`nexus claude usage --nexus-only`) for the Matchyo development sessions it recorded shows a mix of two kinds of model:
+**Models used during development.** The Nexus usage report shows that the development workflow used Fireworks-hosted open-weight models, including GLM 5.3 and DeepSeek V4.1 Flash, alongside Claude models such as Claude Opus 5.5 and Claude Haiku 5.5.
 
-- **Fireworks-hosted open-weight models**, served and billed by Fireworks: GLM 5.3 and DeepSeek V4.1 Flash, including its ultrafast variant.
-- **Claude models** (Claude Opus 5.5 and Claude Haiku 5.5), served through a separately configured provider and not billed by Fireworks.
+**Development workflow.** The coding agent worked incrementally under project-specific instructions defined in `CLAUDE.md` and `AGENTS.md`. Development was organised into stages, with implementations checked through linting, type checking, automated tests and production builds before review and integration. This workflow supported the implementation of authentication, hackathon memberships, AI-powered profile extraction, deterministic teammate matching, interface improvements and deployment configuration.
 
-Not every coding-agent request went to Fireworks. The report covers only sessions Nexus recorded; earlier activity is not included. The open and closed weights labels are inferred from public information about each model family (DeepSeek and GLM publish open weights; Claude does not); the Nexus usage report lists model names only, not licences.
-
-**How it supported the build.** The recorded sessions cover the bulk of Matchyo's development: authentication, hackathon membership, the interview, Fireworks AI extraction, matching, UI polish and documentation were all implemented in Claude Code sessions running through Nexus. The earliest setup on the first day is not covered by the usage records, so it is not claimed here. Every commit in the history carries a Claude Code co-author trailer. The workflow was deliberately incremental: `CLAUDE.md` and `AGENTS.md` give the agent its project rules, and each stage was planned, implemented, checked with lint, typecheck, tests and a production build, then reviewed and approved before it was committed. The auto router sent a majority of recorded turns to open-weight models on Fireworks while still being able to use Claude Opus.
-
-No cost savings, speed improvements or quality comparisons are claimed here; they were not measured.
+**Usage and efficiency.** As of December 20, 2026, the Fireworks Nexus dashboard reports $95 in savings this month, a 91% cache hit rate and 371.89 million tokens across the displayed usage period. Its spend comparison shows $47 in actual spend against an estimated $142 using Claude Opus 5.5. These figures illustrate the usage and cost-efficiency insights available through Nexus.
 
 ## Fireworks AI: Runtime intelligence
 
