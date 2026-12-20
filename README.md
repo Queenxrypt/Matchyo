@@ -16,17 +16,11 @@ Matchyo is an AI-powered hackathon teammate discovery and matching platform. Par
 
 ## Screenshots
 
-Captured from the running application (desktop at 1440px, phone at 390px), showing the live published hackathon data in the Matchyo database:
+Captured from the running application at 1440px wide, showing the live published hackathon data in the Matchyo database. Screens behind sign-in (interview, profile review, matching) are not pictured.
 
 | Landing page | Hackathon discovery |
-|---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Hackathon discovery](docs/screenshots/hackathons.png) |
-
-| Hackathon details | Mobile landing | Mobile navigation |
-|---|---|---|
-| ![Hackathon details](docs/screenshots/hackathon-detail.png) | ![Mobile landing](docs/screenshots/landing-mobile.png) | ![Mobile navigation](docs/screenshots/mobile-menu.png) |
-
-Screens behind sign-in (interview, profile review, matching) are not pictured here.
+|:---:|:---:|
+| <img src="docs/screenshots/landing.png" alt="Matchyo landing page" width="480"> | <img src="docs/screenshots/hackathons.png" alt="Matchyo hackathon discovery page" width="480"> |
 
 ---
 
@@ -57,39 +51,72 @@ Hackathon listings are curated by Matchyo administrators. Joining a hackathon on
 - Profile review and explicit confirmation; editing a confirmed profile returns it to draft
 - Deterministic teammate matching with explained reasons, enforced per hackathon in the database
 
-**Not implemented yet**
-
-- Connection requests, accepted connections and voluntarily shared contact details
-- The participation-monitoring side of the admin dashboard (participant overviews, completion and activity metrics)
-- Embeddings and AI-written match explanations (today's explanations are generated deterministically from profile data)
-
-**Out of MVP scope:** direct messaging, automatic team formation, group chat, voice or video calls, file sharing.
-
 **Honest status notes**
 
 - Profile extraction with the production Fireworks key has been confirmed working in production, but a broader quality evaluation has not been completed yet.
 - Leaving a hackathon is not implemented.
 
+## Roadmap
+
+| Status | Item |
+|---|---|
+| ✅ Completed | Authentication and participant profiles |
+| ✅ Completed | Hackathon discovery and participation |
+| ✅ Completed | Structured AI interviews |
+| ✅ Completed | AI-powered profile extraction and profile confirmation |
+| ✅ Completed | Personalised teammate matching |
+| 🔜 Next | Connection requests |
+| 🔜 Next | Accepting and declining connection requests |
+| 🔜 Next | Controlled sharing of participant contact details and social links after acceptance |
+
+**Future considerations (exploratory, not committed):**
+
+- Embeddings to compare project interests and goals, alongside the existing transparent scoring
+- AI-written match explanations grounded only in confirmed profile data
+- Admin participation overview and activity metrics
+
+Direct messaging, group chat, organiser portals, automatic team formation and advanced team management are not part of the MVP and are not planned features.
+
 ## Architecture
 
-```
- Browser (React SPA)
-   |  Supabase JS client with the public publishable key, scoped by Row Level Security
-   |  POST /api/interview/turn, /api/interview/extract, /api/profile/edit, /api/profile/confirm, /api/matching/list
-   v
- Vercel Functions (api/ + server/)
-   |  Run as the signed-in participant using their JWT. No service-role key anywhere.
-   |  Fireworks AI is called only here, server-side (server/fireworks.ts)
-   v
- Supabase (PostgreSQL + Auth + RLS)
-      Reads: RLS policies (own rows; published listings; matching through one function)
-      Writes: SECURITY DEFINER transition functions with auth.uid() checks and an empty search_path
+```mermaid
+flowchart TB
+    P["Participant<br/>React SPA"]
+
+    subgraph Vercel["Vercel Functions /api"]
+        direction LR
+        T["interview/turn<br/>profile/edit<br/>profile/confirm"]
+        X["interview/extract"]
+        M["matching/list"]
+        S["Deterministic<br/>scoring engine"]
+    end
+
+    subgraph Supabase
+        direction LR
+        A["Auth"]
+        DB[("PostgreSQL<br/>Row Level Security")]
+    end
+
+    F["Fireworks AI<br/>structured profile extraction"]
+
+    P -- "sign in" --> A
+    P -- "listings, joins, own data" --> DB
+    P -- "answers, edits, confirm" --> T
+    P -- "interview complete" --> X
+    P -- "find teammates" --> M
+    F <-- "answers / structured profile JSON" --> X
+    T -- "validated writes" --> DB
+    X -- "draft profile" --> DB
+    M -- "matching_candidates()" --> DB
+    M --> S
+    S -. "ranked teammates, no AI call" .-> P
 ```
 
-- **Browser:** React 19 single-page app. It uses only the Supabase URL and publishable key; data access is enforced by Row Level Security, never by hidden buttons.
-- **Server functions:** five Vercel Functions in `api/` (shared code in `server/`). They are the only path for AI calls and for interview and profile writes.
+- **Browser:** React 19 single-page app. It signs in with Supabase Auth and reads listings, memberships and its own data directly under Row Level Security, using only the Supabase URL and publishable key. Joining a hackathon is an RLS-checked insert.
+- **Server functions:** five Vercel Functions in `api/` (shared code in `server/`). They receive the participant's session JWT, run as that participant (no service-role key), and are the only path for AI calls and for interview and profile writes.
+- **Fireworks AI** is called only by `interview/extract`, after the interview is complete, to turn the six answers into a structured profile. The result is validated before it is saved as a draft, and a successful extraction is never repeated.
+- **Matching** (`matching/list`) loads eligible candidates through the `matching_candidates()` database function and ranks them with deterministic scoring in `server/matching/scoring.ts`. No AI model is called for any match request.
 - **Database:** Supabase PostgreSQL with Row Level Security throughout, versioned SQL migrations in `supabase/migrations/`, and read-only verification scripts in `supabase/verification/`.
-- **Runtime AI:** Fireworks AI, called only from the server. Matching does not call any AI.
 
 ## AI at runtime: Fireworks AI
 
