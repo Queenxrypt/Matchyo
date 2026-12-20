@@ -6,7 +6,13 @@ import { FormAlert } from '../components/FormAlert'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { TextAreaField } from '../components/TextField'
 import { interviewTurn } from '../interviews/api'
-import { normalizeAnswer, validateAnswer } from '../interviews/logic'
+import {
+  CONTRIBUTION_QUESTION_INDEX,
+  CONTRIBUTION_SUGGESTIONS,
+  composeContributionAnswer,
+  normalizeAnswer,
+  validateAnswer,
+} from '../interviews/logic'
 import type { TurnResponse } from '../interviews/types'
 
 const UNEXPECTED = 'Something went wrong. Please try again.'
@@ -25,9 +31,18 @@ export function InterviewPage() {
   const [message, setMessage] = useState('')
   const [turn, setTurn] = useState<TurnResponse | null>(null)
   const [answer, setAnswer] = useState('')
+  /** Optional suggestions chosen for the contribution question (question 4). */
+  const [selectedSuggestions, setSelectedSuggestions] = useState<string[]>([])
   const [answerError, setAnswerError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'submit' | 'retry' | null>(null)
   const slugRef = useRef(slug)
+  /**
+   * The question the current draft (typed answer + selected suggestions) was
+   * submitted for. The draft is kept through a failed submission and its
+   * retry, and cleared only once the server shows that question is no longer
+   * pending (the answer was saved).
+   */
+  const draftQuestionIdRef = useRef<string | null>(null)
 
   const runTurn = useCallback(
     async (payload: { questionMessageId: string | null; answerText: string | null }) => {
@@ -47,6 +62,15 @@ export function InterviewPage() {
           // The interview is done: move on to profile generation and review.
           navigate(`/hackathons/${slugRef.current}/profile`)
           return
+        }
+        // Clear the draft only when the server confirms its question was
+        // answered; if that question is still pending, keep it for a retry.
+        const latest = result.data.messages[result.data.messages.length - 1]
+        const pendingId = latest?.role === 'question' ? latest.id : null
+        if (draftQuestionIdRef.current !== null && draftQuestionIdRef.current !== pendingId) {
+          draftQuestionIdRef.current = null
+          setAnswer('')
+          setSelectedSuggestions([])
         }
         setTurn(result.data)
         setPhase('ready')
@@ -73,20 +97,36 @@ export function InterviewPage() {
     (turn?.messages ?? []).filter((m) => m.role === 'answer').map((m) => m.coreIndex),
   ).size
   const totalCores = turn?.coreQuestionCount ?? 6
+  // Suggestions belong to the core contribution question only (never to a
+  // follow-up left over from an older interview).
+  const showSuggestions =
+    pendingIsQuestion &&
+    pending.coreIndex === CONTRIBUTION_QUESTION_INDEX &&
+    pending.followUpIndex === 0
+
+  function toggleSuggestion(suggestion: string) {
+    setSelectedSuggestions((current) =>
+      current.includes(suggestion)
+        ? current.filter((item) => item !== suggestion)
+        : [...current, suggestion],
+    )
+    if (answerError) setAnswerError(null)
+  }
 
   async function handleSubmit() {
     if (!turn || !pending || busy) return
-    const error = validateAnswer(answer)
+    // Selected suggestions and the typed text are saved together as one answer.
+    const composed = showSuggestions ? composeContributionAnswer(selectedSuggestions, answer) : answer
+    const error = validateAnswer(composed)
     setAnswerError(error)
     if (error || !pendingIsQuestion) return
     setBusy('submit')
     setPhase('ready')
-    // runTurn replaces the whole state from the server response, so the
-    // answer box is cleared optimistically and refilled if the turn failed.
-    const submitted = answer
-    setAnswer('')
+    // The draft stays in place while saving: runTurn clears it only after the
+    // server confirms the answer, so a failed submission loses nothing.
+    draftQuestionIdRef.current = pending.id
     try {
-      await runTurn({ questionMessageId: pending.id, answerText: normalizeAnswer(submitted) })
+      await runTurn({ questionMessageId: pending.id, answerText: normalizeAnswer(composed) })
     } finally {
       // Always reset: a stuck busy flag would dead-end every later action.
       setBusy(null)
@@ -178,9 +218,9 @@ export function InterviewPage() {
             }
           >
             <p className="text-xs font-semibold tracking-widest text-grey uppercase">
-              {m.role === 'question' ? 'Interviewer' : 'You'}
+              {m.role === 'question' ? 'Matchyo' : 'You'}
             </p>
-            <p className="mt-2 leading-relaxed text-warm-white/90">{m.content}</p>
+            <p className="mt-2 leading-relaxed whitespace-pre-line text-warm-white/90">{m.content}</p>
           </li>
         ))}
       </ol>
@@ -195,6 +235,39 @@ export function InterviewPage() {
           }}
           className="mt-8 space-y-4"
         >
+          {showSuggestions && (
+            <fieldset>
+              <legend className="text-sm font-medium text-warm-white">
+                Suggestions <span className="font-normal text-grey">(optional, choose any)</span>
+              </legend>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {CONTRIBUTION_SUGGESTIONS.map((suggestion) => {
+                  const selected = selectedSuggestions.includes(suggestion)
+                  return (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleSuggestion(suggestion)}
+                      disabled={busy !== null}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange disabled:cursor-not-allowed disabled:opacity-60 ${
+                        selected
+                          ? 'border-orange bg-orange/15 text-warm-white'
+                          : 'border-warm-white/20 text-warm-white/80 hover:border-warm-white/40 hover:text-warm-white'
+                      }`}
+                    >
+                      {selected && (
+                        <span aria-hidden="true" className="text-orange">
+                          ✓
+                        </span>
+                      )}
+                      {suggestion}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          )}
           <TextAreaField
             label="Your answer"
             value={answer}
@@ -203,7 +276,11 @@ export function InterviewPage() {
               if (answerError) setAnswerError(null)
             }}
             error={answerError ?? undefined}
-            hint="Write as much or as little as you like."
+            hint={
+              showSuggestions
+                ? 'Pick any suggestions that fit, write in your own words, or both.'
+                : 'Write as much or as little as you like.'
+            }
             disabled={busy !== null}
             rows={4}
           />

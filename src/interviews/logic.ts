@@ -19,12 +19,43 @@ export const CORE_QUESTIONS: readonly string[] = [
   'What do you do, and what are your strongest skills?',
   'What kind of projects interest you?',
   'What experience do you have building products?',
-  'What role would you prefer in a team?',
+  'What would you like to contribute to a team?',
   'What would you like to build at this hackathon?',
   'What are you hoping to find in teammates?',
 ]
 
 export const CORE_QUESTION_COUNT = CORE_QUESTIONS.length
+
+/** The core question (0-based) that offers optional contribution suggestions. */
+export const CONTRIBUTION_QUESTION_INDEX = 3
+
+/** Optional, multi-select suggestions shown with the contribution question. */
+export const CONTRIBUTION_SUGGESTIONS: readonly string[] = [
+  'Frontend development',
+  'Backend development',
+  'AI and machine learning',
+  'Blockchain and smart contracts',
+  'Product and strategy',
+  'UI/UX design',
+  'Research and writing',
+  'Marketing and pitching',
+  "I'm open to different roles",
+  "I'm not sure yet",
+]
+
+/**
+ * Combines the selected suggestions and the participant's own text into the
+ * single answer that is saved (and later read by profile extraction).
+ * Suggestions keep their listed order; unknown values are ignored. With no
+ * suggestions selected the text is returned unchanged.
+ */
+export function composeContributionAnswer(selected: readonly string[], text: string): string {
+  const chosen = CONTRIBUTION_SUGGESTIONS.filter((suggestion) => selected.includes(suggestion))
+  if (chosen.length === 0) return text
+  const summary = `Selected: ${chosen.join(', ')}`
+  const own = text.trim()
+  return own ? `${summary}\n\n${own}` : summary
+}
 
 /** Length limits mirroring the check constraints in migration 0005. */
 export const ANSWER_MAX_LENGTH = 8000

@@ -254,6 +254,24 @@ describe('handleTurn — the fixed six-question interview', () => {
     expect(db.messages.filter((m) => m.role === 'answer')).toHaveLength(1)
   })
 
+  it('saves a question 4 answer with suggestions verbatim and returns it on resume', async () => {
+    const db = fakeDb()
+    const user = nextUser()
+    let { body } = await turn(db, user)
+    for (let core = 0; core < 3; core++) {
+      ;({ body } = await turn(db, user, pendingOf(body).id, `Answer ${core + 1}`))
+    }
+    expect(pendingOf(body)).toMatchObject({ content: 'What would you like to contribute to a team?', coreIndex: 3 })
+
+    const composed = "Selected: Frontend development, I'm not sure yet\n\nMostly React."
+    ;({ body } = await turn(db, user, pendingOf(body).id, composed))
+    expect(pendingOf(body)).toMatchObject({ content: CORE_QUESTIONS[4], coreIndex: 4 })
+
+    const resumed = await turn(db, user)
+    const saved = resumed.body.messages.find((m) => m.role === 'answer' && m.coreIndex === 3)
+    expect(saved?.content).toBe(composed)
+  })
+
   it('does not save an answer for a stale question id and returns the real pending question', async () => {
     const db = fakeDb()
     const user = nextUser()

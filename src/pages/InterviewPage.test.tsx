@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '../auth/AuthContext'
 import { testUser } from '../test/testAuth'
-import { CORE_QUESTIONS } from '../interviews/logic'
+import { CONTRIBUTION_SUGGESTIONS, CORE_QUESTIONS } from '../interviews/logic'
 import { InterviewPage } from './InterviewPage'
 
 /**
@@ -73,6 +73,9 @@ function renderAtSlug() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // mockReset also drops queued mockResolvedValueOnce values, so a test that
+  // doesn't consume all of its queued responses can't leak them into the next.
+  mockTurn.mockReset()
   mockTurn.mockResolvedValue({ ok: true, data: turnAt(0, 0) })
 })
 
@@ -168,6 +171,226 @@ describe('InterviewPage', () => {
     expect(back.getAttribute('href')).toBe('/hackathons/demo-athon')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(mockTurn).toHaveBeenCalledTimes(2))
+  })
+
+  it('labels interview questions MATCHYO, never Interviewer', async () => {
+    mockTurn.mockResolvedValue({ ok: true, data: turnAt(2, 2) })
+    renderAtSlug()
+    await screen.findByText(CORE_QUESTIONS[2])
+    // Rendered uppercase (MATCHYO) by the label's existing CSS.
+    expect(screen.getAllByText('Matchyo')).toHaveLength(3)
+    expect(screen.getAllByText('You')).toHaveLength(2)
+    expect(screen.queryByText(/Interviewer/i)).toBeNull()
+  })
+
+  it('shows no suggestions on questions other than question 4', async () => {
+    mockTurn.mockResolvedValue({ ok: true, data: turnAt(2, 2) })
+    renderAtSlug()
+    await screen.findByText(CORE_QUESTIONS[2])
+    expect(screen.queryByRole('button', { name: 'Frontend development' })).toBeNull()
+  })
+
+  describe('question 4 suggestions', () => {
+    const suggestion = (name: string) => screen.getByRole('button', { name })
+    const textbox = () => screen.getByRole('textbox', { name: /Your answer/i })
+    const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+
+    beforeEach(() => {
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(3, 3) })
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(4, 4) })
+    })
+
+    it('shows the reworded question with every optional suggestion, none selected', async () => {
+      renderAtSlug()
+      expect(await screen.findByText('What would you like to contribute to a team?')).toBeTruthy()
+      for (const name of CONTRIBUTION_SUGGESTIONS) {
+        expect(suggestion(name).getAttribute('aria-pressed')).toBe('false')
+      }
+      expect(screen.getByText(/optional, choose any/)).toBeTruthy()
+    })
+
+    it('allows several suggestions to be selected and deselected', async () => {
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.click(suggestion('Frontend development'))
+      fireEvent.click(suggestion('UI/UX design'))
+      fireEvent.click(suggestion('Backend development'))
+      fireEvent.click(suggestion('Backend development'))
+      expect(suggestion('Frontend development').getAttribute('aria-pressed')).toBe('true')
+      expect(suggestion('UI/UX design').getAttribute('aria-pressed')).toBe('true')
+      expect(suggestion('Backend development').getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('saves selected suggestions together with custom text as the answer', async () => {
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.click(suggestion('UI/UX design'))
+      fireEvent.click(suggestion('Frontend development'))
+      fireEvent.change(textbox(), { target: { value: '  Mostly React and design systems.  ' } })
+      send()
+      await screen.findByText(CORE_QUESTIONS[4])
+      expect(mockTurn).toHaveBeenLastCalledWith(
+        'demo-athon',
+        'q3',
+        'Selected: Frontend development, UI/UX design\n\nMostly React and design systems.',
+      )
+    })
+
+    it('submits a typed answer without any suggestions', async () => {
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.change(textbox(), { target: { value: 'Whatever the team needs most.' } })
+      send()
+      await screen.findByText(CORE_QUESTIONS[4])
+      expect(mockTurn).toHaveBeenLastCalledWith('demo-athon', 'q3', 'Whatever the team needs most.')
+    })
+
+    it("accepts \"I'm not sure yet\" on its own as a valid answer", async () => {
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.click(suggestion("I'm not sure yet"))
+      send()
+      await screen.findByText(CORE_QUESTIONS[4])
+      expect(mockTurn).toHaveBeenLastCalledWith('demo-athon', 'q3', "Selected: I'm not sure yet")
+      expect(screen.queryByText(/Write an answer before continuing/)).toBeNull()
+    })
+
+    it('still rejects an empty answer with nothing selected', async () => {
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[3])
+      send()
+      expect(await screen.findByText(/Write an answer before continuing/)).toBeTruthy()
+      expect(mockTurn).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('shows a saved question 4 answer, line breaks intact, after resuming', async () => {
+    const resumed = turnAt(4, 4)
+    resumed.messages = resumed.messages.map((m) =>
+      m.id === 'a3' ? { ...m, content: 'Selected: Backend development\n\nAPIs and data.' } : m,
+    )
+    mockTurn.mockResolvedValue({ ok: true, data: resumed })
+    renderAtSlug()
+    await screen.findByText(CORE_QUESTIONS[4])
+    const saved = screen.getByText(/Selected: Backend development/)
+    expect(saved.textContent).toBe('Selected: Backend development\n\nAPIs and data.')
+    expect(saved.className).toContain('whitespace-pre-line')
+    // Suggestions are only offered while question 4 is pending.
+    expect(screen.queryByRole('button', { name: 'Backend development' })).toBeNull()
+  })
+
+  describe('failed submission keeps the draft', () => {
+    const textbox = () => screen.getByRole('textbox', { name: /Your answer/i }) as HTMLTextAreaElement
+    const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+    const tryAgain = () => fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const failure = { ok: false as const, status: 500, message: 'Something went wrong. Please try again.' }
+
+    it.each([0, 1, 2, 4, 5])(
+      'restores the typed answer on question %i (0-based) after a failure, then clears it once saved',
+      async (core) => {
+        mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(core, core) })
+        mockTurn.mockResolvedValueOnce(failure)
+        // Try again: the answer was not saved, so the same question is still pending.
+        mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(core, core) })
+        const next = core < 5 ? turnAt(core + 1, core + 1) : { ...turnAt(5, 5), status: 'completed' as const }
+        mockTurn.mockResolvedValueOnce({ ok: true, data: next })
+        renderAtSlug()
+
+        await screen.findByText(CORE_QUESTIONS[core])
+        fireEvent.change(textbox(), { target: { value: `My answer to ${core + 1}` } })
+        send()
+
+        // Existing error message and retry behaviour are unchanged.
+        expect(await screen.findByText('Something went wrong. Please try again.')).toBeTruthy()
+        tryAgain()
+
+        // The draft is restored in the form.
+        await screen.findByRole('button', { name: 'Send answer' })
+        expect(textbox().value).toBe(`My answer to ${core + 1}`)
+
+        // Resubmitting sends the same answer; success clears the box.
+        send()
+        if (core < 5) {
+          await screen.findByText(CORE_QUESTIONS[core + 1])
+          expect(textbox().value).toBe('')
+        } else {
+          expect(await screen.findByTestId('profile-page')).toBeTruthy()
+        }
+        expect(mockTurn).toHaveBeenNthCalledWith(2, 'demo-athon', `q${core}`, `My answer to ${core + 1}`)
+        expect(mockTurn).toHaveBeenNthCalledWith(4, 'demo-athon', `q${core}`, `My answer to ${core + 1}`)
+      },
+    )
+
+    it('restores question 4 suggestions and custom text after a failure, and retries successfully', async () => {
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(3, 3) })
+      mockTurn.mockRejectedValueOnce(new TypeError('fetch failed'))
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(3, 3) })
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(4, 4) })
+      renderAtSlug()
+
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.click(screen.getByRole('button', { name: 'Backend development' }))
+      fireEvent.click(screen.getByRole('button', { name: "I'm open to different roles" }))
+      fireEvent.change(textbox(), { target: { value: 'APIs and databases.' } })
+      send()
+
+      expect(await screen.findByRole('alert')).toBeTruthy()
+      tryAgain()
+      await screen.findByRole('button', { name: 'Send answer' })
+
+      // Both the selections and the custom text are back.
+      expect(screen.getByRole('button', { name: 'Backend development' }).getAttribute('aria-pressed')).toBe('true')
+      expect(
+        screen.getByRole('button', { name: "I'm open to different roles" }).getAttribute('aria-pressed'),
+      ).toBe('true')
+      expect(screen.getByRole('button', { name: 'Frontend development' }).getAttribute('aria-pressed')).toBe('false')
+      expect(textbox().value).toBe('APIs and databases.')
+
+      send()
+      await screen.findByText(CORE_QUESTIONS[4])
+      const composed = "Selected: Backend development, I'm open to different roles\n\nAPIs and databases."
+      expect(mockTurn).toHaveBeenNthCalledWith(2, 'demo-athon', 'q3', composed)
+      expect(mockTurn).toHaveBeenNthCalledWith(4, 'demo-athon', 'q3', composed)
+
+      // Cleared after success: question 5 starts empty, no suggestions carried over.
+      expect(textbox().value).toBe('')
+      expect(screen.queryByRole('button', { name: 'Backend development' })).toBeNull()
+    })
+
+    it('clears the draft when the retry shows the answer was saved despite the failure', async () => {
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(3, 3) })
+      mockTurn.mockRejectedValueOnce(new TypeError('connection lost after save'))
+      // The server had saved the answer: the next question is now pending.
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(4, 4) })
+      renderAtSlug()
+
+      await screen.findByText(CORE_QUESTIONS[3])
+      fireEvent.click(screen.getByRole('button', { name: 'UI/UX design' }))
+      fireEvent.change(textbox(), { target: { value: 'Design systems.' } })
+      send()
+      expect(await screen.findByRole('alert')).toBeTruthy()
+      tryAgain()
+
+      // The old draft must not be prefilled into question 5.
+      await screen.findByText(CORE_QUESTIONS[4])
+      expect(textbox().value).toBe('')
+      expect(mockTurn).toHaveBeenCalledTimes(3)
+    })
+
+    it('keeps the draft visible while saving', async () => {
+      let resolveSave: (value: { ok: true; data: ReturnType<typeof turnAt> }) => void = () => {}
+      mockTurn.mockResolvedValueOnce({ ok: true, data: turnAt(0, 0) })
+      mockTurn.mockImplementationOnce(() => new Promise((resolve) => { resolveSave = resolve }))
+      renderAtSlug()
+      await screen.findByText(CORE_QUESTIONS[0])
+      fireEvent.change(textbox(), { target: { value: 'Still here while saving.' } })
+      send()
+      expect(await screen.findByRole('button', { name: 'Saving…' })).toBeTruthy()
+      expect(textbox().value).toBe('Still here while saving.')
+      resolveSave({ ok: true, data: turnAt(1, 1) })
+      await screen.findByText(CORE_QUESTIONS[1])
+      expect(textbox().value).toBe('')
+    })
   })
 
   it('recovers when a request fails unexpectedly and Try again is clicked', async () => {

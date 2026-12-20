@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   ANSWER_MAX_LENGTH,
+  CONTRIBUTION_QUESTION_INDEX,
+  CONTRIBUTION_SUGGESTIONS,
   CORE_QUESTIONS,
   CORE_QUESTION_COUNT,
+  composeContributionAnswer,
   EMPTY_PROFILE_FIELDS,
   PROFILE_ITEM_MAX_LENGTH,
   PROFILE_MAX_ITEMS,
@@ -66,7 +69,7 @@ describe('core questions', () => {
       'What do you do, and what are your strongest skills?',
       'What kind of projects interest you?',
       'What experience do you have building products?',
-      'What role would you prefer in a team?',
+      'What would you like to contribute to a team?',
       'What would you like to build at this hackathon?',
       'What are you hoping to find in teammates?',
     ])
@@ -78,6 +81,45 @@ describe('core questions', () => {
     expect(coreQuestionText(5)).toBe(CORE_QUESTIONS[5])
     expect(coreQuestionText(6)).toBeNull()
     expect(coreQuestionText(-1)).toBeNull()
+  })
+})
+
+describe('contribution question suggestions', () => {
+  it('belong to question 4 and list the approved suggestions', () => {
+    expect(CORE_QUESTIONS[CONTRIBUTION_QUESTION_INDEX]).toBe('What would you like to contribute to a team?')
+    expect(CONTRIBUTION_SUGGESTIONS).toEqual([
+      'Frontend development',
+      'Backend development',
+      'AI and machine learning',
+      'Blockchain and smart contracts',
+      'Product and strategy',
+      'UI/UX design',
+      'Research and writing',
+      'Marketing and pitching',
+      "I'm open to different roles",
+      "I'm not sure yet",
+    ])
+  })
+
+  it('returns the typed text unchanged when no suggestion is selected', () => {
+    expect(composeContributionAnswer([], 'I like shipping APIs.')).toBe('I like shipping APIs.')
+    expect(composeContributionAnswer([], '')).toBe('')
+  })
+
+  it('combines several suggestions, in listed order, with custom text', () => {
+    expect(
+      composeContributionAnswer(['UI/UX design', 'Frontend development'], '  Mostly React.  '),
+    ).toBe('Selected: Frontend development, UI/UX design\n\nMostly React.')
+  })
+
+  it('accepts suggestions alone, including "I\'m not sure yet", as a valid answer', () => {
+    const answer = composeContributionAnswer(["I'm not sure yet"], '   ')
+    expect(answer).toBe("Selected: I'm not sure yet")
+    expect(validateAnswer(answer)).toBeNull()
+  })
+
+  it('ignores values that are not approved suggestions', () => {
+    expect(composeContributionAnswer(['Hacking the mainframe'], 'Text')).toBe('Text')
   })
 })
 
