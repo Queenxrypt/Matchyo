@@ -6,6 +6,8 @@ Matchyo is an AI-powered hackathon teammate discovery and matching platform. Par
 
 Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the full product scope.
 
+**Live app:** https://matchyo.vercel.app
+
 ## Status
 
 **Implemented**
@@ -22,7 +24,7 @@ Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF
 - Connection requests and accepted connections
 - The participation-monitoring side of the admin dashboard
 
-**Not yet verified live:** the quality of AI profile extraction with the production Fireworks key.
+**AI extraction quality:** profile extraction with the production Fireworks key has been confirmed working in production, but a broader quality evaluation has not been completed yet.
 
 ## Tech stack
 
@@ -135,7 +137,7 @@ Each hackathon membership has its own interview and its own profile; data from o
 - **When AI is unavailable** (no key configured, or the provider fails), the interview continues with the six core questions and the profile starts as a blank draft for manual entry. The interface says so; a blank draft is never presented as AI-generated.
 - **Extraction protection:** each extraction is claimed atomically in the database. Only one can run per membership at a time, retries wait out a 30-second cooldown, abandoned claims expire after 90 seconds, and claim tokens stop stale requests from touching a newer claim. A successful extraction is never repeated, even if its result was empty.
 
-All AI calls and all interview and profile writes go through four server endpoints: `interview/turn`, `interview/extract`, `profile/edit` and `profile/confirm`. See [`api/README.md`](api/README.md) for their requests, responses and safeguards.
+All AI calls and all interview and profile writes go through four server endpoints: `interview/turn`, `interview/extract`, `profile/edit` and `profile/confirm`. Teammate matching uses the fifth, `matching/list` (`POST /api/matching/list`). See [`api/README.md`](api/README.md) for all five endpoints' requests, responses and safeguards.
 
 ## Teammate matching
 
@@ -149,7 +151,7 @@ All AI calls and all interview and profile writes go through four server endpoin
 
 1. Import the repository into Vercel (framework preset: Vite; build command `npm run build`; output directory `dist/`).
 2. In Project Settings → Environment Variables, add the variables listed under [Environment variables](#environment-variables): the two required Supabase values and, for AI features, `FIREWORKS_API_KEY`.
-3. Deploy. Vercel serves the app from `dist/` and the four functions under `/api/interview/` and `/api/profile/`.
+3. Deploy. Vercel serves the app from `dist/` and the five functions under `/api/interview/`, `/api/profile/` and `/api/matching/`.
 
 ## Testing
 
