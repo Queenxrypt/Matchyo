@@ -6,9 +6,12 @@ import type { ExtractionClaimRow } from '../lib/database.types'
 /**
  * Live tests for the Stage 4 interview transition functions and the
  * extraction claim mechanism (npm run test:integration). Requires
- * migrations 0001-0006 to be applied, plus migration 0007 for the explicit
- * follow-up-cap validation error (without 0007, the third-follow-up check
- * fails with constraint error 23514 instead of the expected 22023).
+ * migrations 0001-0007 to be applied.
+ *
+ * The interview is a fixed sequence of the six approved core questions with no
+ * follow-ups; these tests drive that sequence against the real database
+ * functions (which still accept follow-ups — an intentional, unused
+ * capability — so the cap validation from migration 0007 stays covered).
  *
  * Isolation strategy: every test uses its own clearly labelled disposable
  * account (matchyo-e2e-i<n>-<timestamp>@example.com). All writes go through
@@ -268,17 +271,7 @@ describe('Interview transition functions and extraction claims (live)', () => {
     expect(error).toBeNull()
   }
 
-  async function appendFollowUp(userClient: SupabaseClient, interviewId: string, followUpIndex: number) {
-    const { error } = await rpc<null>(userClient, 'interview_append_question', {
-      p_interview_id: interviewId,
-      p_core_index: 0,
-      p_follow_up_index: followUpIndex,
-      p_content: `Follow-up ${followUpIndex}`,
-    })
-    return error
-  }
-
-  /** Completes a six-core interview without follow-ups and returns the interview id. */
+  /** Completes the fixed six-core interview and returns the interview id. */
   async function completeSixCores(userClient: SupabaseClient, membershipId: string): Promise<string> {
     const { data: started, error: startError } = await rpc<string>(userClient, 'interview_start', {
       p_membership_id: membershipId,
@@ -307,11 +300,11 @@ describe('Interview transition functions and extraction claims (live)', () => {
     return { claim_status: rows[0].claim_status, claim_token: rows[0].claim_token }
   }
 
-  flowTest('runs the interview flow: start, duplicate start, follow-up cap, completion', async () => {
+  flowTest('runs the fixed six-question flow: start, duplicate start, completion after question six', async () => {
     const { client: userClient, userId } = await newUser('1')
     const membershipId = await joinListing(userClient, userId)
 
-    // Start creates the interview and its first question atomically.
+    // Start creates the interview and its first core question atomically.
     const { data: first, error: startError } = await rpc<string>(userClient, 'interview_start', {
       p_membership_id: membershipId,
       p_first_question: 'What do you do, and what are your strongest skills?',
@@ -328,41 +321,29 @@ describe('Interview transition functions and extraction claims (live)', () => {
     expect(again).toBe(interviewId)
     expect(await transcript(userClient, interviewId)).toHaveLength(1)
 
-    // Two follow-ups are allowed on core 0; a third is refused with the
-    // function's validation error 22023. (Requires migration 0007: before it
-    // is applied, the same request is refused by the table's check constraint
-    // with 23514 instead.)
-    await answerPending(userClient, interviewId, 'I build interfaces.')
-    expect(await appendFollowUp(userClient, interviewId, 1)).toBeNull()
-    await answerPending(userClient, interviewId, 'Mostly React.')
-    expect(await appendFollowUp(userClient, interviewId, 2)).toBeNull()
-    await answerPending(userClient, interviewId, 'Some TypeScript too.')
-    expect((await appendFollowUp(userClient, interviewId, 3))!.code).toBe('22023')
-
-    // After the cap, the next core question is the only legal move.
-    await appendCore(userClient, interviewId, 1)
-
     // Answering an already-answered (stale) question is refused.
-    const stale = await transcript(userClient, interviewId)
-    const answeredQuestion = stale.find((m) => m.role === 'question' && m.follow_up_index === 2)!
+    const firstQuestion = (await transcript(userClient, interviewId))[0]
+    await answerPending(userClient, interviewId, 'Answer 1')
     const { error: duplicateError } = await rpc<null>(userClient, 'interview_append_answer', {
       p_interview_id: interviewId,
-      p_question_message_id: answeredQuestion.id,
+      p_question_message_id: firstQuestion.id,
       p_content: 'duplicate answer',
     })
     expect(duplicateError!.code).toBe('22023')
 
-    // Completion requires all six core questions to be answered.
+    // Each answer immediately advances to the next core question, in order.
     for (let core = 1; core < 5; core++) {
+      await appendCore(userClient, interviewId, core)
       await answerPending(userClient, interviewId, `Answer ${core + 1}`)
-      await appendCore(userClient, interviewId, core + 1)
     }
+
+    // Completion requires all six core questions to be answered.
     const { error: earlyError } = await rpc<null>(userClient, 'interview_complete', {
       p_interview_id: interviewId,
     })
     expect(earlyError!.code).toBe('22023')
 
-    // No seventh core question exists; completing succeeds after core 6.
+    // No seventh core question exists; completing succeeds after question six.
     const { error: seventhError } = await rpc<null>(userClient, 'interview_append_question', {
       p_interview_id: interviewId,
       p_core_index: 6,
@@ -370,6 +351,7 @@ describe('Interview transition functions and extraction claims (live)', () => {
       p_content: 'seventh',
     })
     expect(seventhError!.code).toBe('22023')
+    await appendCore(userClient, interviewId, 5)
     await answerPending(userClient, interviewId, 'Answer 6')
     const { error: completeError } = await rpc<null>(userClient, 'interview_complete', {
       p_interview_id: interviewId,

@@ -8,12 +8,12 @@ afterEach(() => {
 describe('logEvent', () => {
   it('writes one JSON line with the event and defined fields only', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    logEvent('fireworks_followup_failed', { endpoint: 'interview/turn', kind: 'truncated', status: 200, skipped: undefined })
+    logEvent('fireworks_extraction_failed', { endpoint: 'interview/extract', kind: 'truncated', status: 200, skipped: undefined })
     expect(warn).toHaveBeenCalledTimes(1)
     const line = warn.mock.calls[0][0] as string
     expect(JSON.parse(line)).toEqual({
-      event: 'fireworks_followup_failed',
-      endpoint: 'interview/turn',
+      event: 'fireworks_extraction_failed',
+      endpoint: 'interview/extract',
       kind: 'truncated',
       status: 200,
     })

@@ -4,16 +4,13 @@ import {
   CORE_QUESTIONS,
   CORE_QUESTION_COUNT,
   EMPTY_PROFILE_FIELDS,
-  MAX_FOLLOW_UPS_PER_CORE,
   PROFILE_ITEM_MAX_LENGTH,
   PROFILE_MAX_ITEMS,
   PROFILE_TEXT_MAX_LENGTH,
   coreQuestionText,
-  followUpsRemaining,
   hasProfileErrors,
   interviewPhase,
   isProfileBlank,
-  isValidQuestionText,
   latestMessage,
   nextQuestionPosition,
   normalizeAnswer,
@@ -74,7 +71,6 @@ describe('core questions', () => {
       'What are you hoping to find in teammates?',
     ])
     expect(CORE_QUESTION_COUNT).toBe(6)
-    expect(MAX_FOLLOW_UPS_PER_CORE).toBe(2)
   })
 
   it('resolves a core question by index and rejects out-of-range indices', () => {
@@ -112,7 +108,7 @@ describe('interview phase and pending question', () => {
     expect(pendingQuestion(interview(), [firstQuestion])?.id).toBe('q1')
   })
 
-  it('is awaiting_question when the latest message is an answer (the retry state)', () => {
+  it('is awaiting_question when the latest message is an answer (the resume state)', () => {
     expect(interviewPhase(interview(), [firstQuestion, firstAnswer])).toBe('awaiting_question')
     expect(pendingQuestion(interview(), [firstQuestion, firstAnswer])).toBeNull()
   })
@@ -128,56 +124,31 @@ describe('interview phase and pending question', () => {
   })
 })
 
-describe('progress and follow-up limits', () => {
-  it('reports the 1-based core question number and remaining follow-ups', () => {
-    expect(progressOf(interview({ current_core_index: 0, follow_ups_used: 0 }))).toEqual({
+describe('progress through the fixed question sequence', () => {
+  it('reports the 1-based core question number', () => {
+    expect(progressOf(interview({ current_core_index: 0 }))).toEqual({
       coreQuestionNumber: 1,
       coreQuestionCount: 6,
-      followUpsUsed: 0,
-      followUpsRemaining: 2,
     })
-    expect(progressOf(interview({ current_core_index: 3, follow_ups_used: 1 }))).toEqual({
+    expect(progressOf(interview({ current_core_index: 3 }))).toEqual({
       coreQuestionNumber: 4,
       coreQuestionCount: 6,
-      followUpsUsed: 1,
-      followUpsRemaining: 1,
     })
-    expect(followUpsRemaining(interview({ follow_ups_used: 2 }))).toBe(0)
   })
 
-  it('allows a follow-up while under the cap, then refuses it', () => {
-    expect(nextQuestionPosition(interview({ current_core_index: 2, follow_ups_used: 0 }), true)).toEqual({
-      coreIndex: 2,
-      followUpIndex: 1,
-    })
-    expect(nextQuestionPosition(interview({ current_core_index: 2, follow_ups_used: 1 }), true)).toEqual({
-      coreIndex: 2,
-      followUpIndex: 2,
-    })
-    expect(nextQuestionPosition(interview({ current_core_index: 2, follow_ups_used: 2 }), true)).toBeNull()
-  })
-
-  it('moves to the next core question, and refuses after the last core question', () => {
-    expect(nextQuestionPosition(interview({ current_core_index: 0, follow_ups_used: 2 }), false)).toEqual({
-      coreIndex: 1,
-      followUpIndex: 0,
-    })
-    expect(nextQuestionPosition(interview({ current_core_index: 4 }), false)).toEqual({
-      coreIndex: 5,
-      followUpIndex: 0,
-    })
+  it('walks the six core questions in order and refuses after the last one', () => {
+    expect(nextQuestionPosition(interview({ current_core_index: 0 }))).toEqual({ coreIndex: 1 })
+    expect(nextQuestionPosition(interview({ current_core_index: 4 }))).toEqual({ coreIndex: 5 })
     // After the sixth core question the interview is completed instead.
-    expect(nextQuestionPosition(interview({ current_core_index: 5 }), false)).toBeNull()
+    expect(nextQuestionPosition(interview({ current_core_index: 5 }))).toBeNull()
   })
 
   it('offers no next position for a completed interview', () => {
-    const done = interview({ status: 'completed' })
-    expect(nextQuestionPosition(done, true)).toBeNull()
-    expect(nextQuestionPosition(done, false)).toBeNull()
+    expect(nextQuestionPosition(interview({ status: 'completed' }))).toBeNull()
   })
 })
 
-describe('answer and question validation', () => {
+describe('answer validation', () => {
   it('rejects blank answers and trims before saving', () => {
     expect(validateAnswer('')).toBe('Write an answer before continuing.')
     expect(validateAnswer('   \n ')).toBe('Write an answer before continuing.')
@@ -188,12 +159,6 @@ describe('answer and question validation', () => {
   it('enforces the 8000 character limit', () => {
     expect(validateAnswer('a'.repeat(ANSWER_MAX_LENGTH))).toBeNull()
     expect(validateAnswer('a'.repeat(ANSWER_MAX_LENGTH + 1))).toMatch(/8000/)
-  })
-
-  it('guards AI-generated follow-up text', () => {
-    expect(isValidQuestionText('Which frameworks do you use most?')).toBe(true)
-    expect(isValidQuestionText('   ')).toBe(false)
-    expect(isValidQuestionText('q'.repeat(ANSWER_MAX_LENGTH + 1))).toBe(false)
   })
 })
 

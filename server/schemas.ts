@@ -1,11 +1,11 @@
 ﻿/**
- * Structured-output schemas and hand-written validators for the two Fireworks
- * calls in the interview flow (no validator dependency, per the approved
- * Stage 4 decisions).
+ * Structured-output schema and hand-written validator for the Fireworks
+ * profile-extraction call (no validator dependency, per the approved Stage 4
+ * decisions). The interview itself uses six fixed questions and no AI.
  *
- * The JSON schemas are sent to the model via response_format; the validators
- * re-check every response here before it is used, because the model is never
- * trusted. Validation rules mirror migration 0005 exactly.
+ * The JSON schema is sent to the model via response_format; the validator
+ * re-checks every response here before it is used, because the model is
+ * never trusted. Validation rules mirror migration 0005 exactly.
  */
 
 import {
@@ -13,58 +13,10 @@ import {
   PROFILE_MAX_ITEMS,
   PROFILE_TEXT_MAX_LENGTH,
   hasProfileErrors,
-  isValidQuestionText,
   normalizeProfileFields,
   validateProfileFields,
 } from '../src/interviews/logic.js'
 import type { ProfileFields } from '../src/interviews/types.js'
-
-/* ----------------------------------------------------- follow-up decision */
-
-export type FollowUpDecision = {
-  ask_follow_up: boolean
-  /** The follow-up question; empty when ask_follow_up is false. */
-  question: string
-}
-
-/** Schema sent to the model: should we ask a follow-up, and what is it? */
-export const FOLLOW_UP_DECISION_SCHEMA = {
-  name: 'follow_up_decision',
-  schema: {
-    type: 'object',
-    properties: {
-      ask_follow_up: {
-        type: 'boolean',
-        description:
-          'True only when the answer is too vague or incomplete to build a useful profile from, and one focused follow-up would genuinely help.',
-      },
-      question: {
-        type: 'string',
-        maxLength: 8000,
-        description:
-          'One short, specific follow-up question in plain text. Empty string when ask_follow_up is false.',
-      },
-    },
-    required: ['ask_follow_up', 'question'],
-    additionalProperties: false,
-  },
-} as const
-
-/**
- * Validates a model response. When ask_follow_up is true the question must be
- * usable text; when false the question is discarded (normalised to '').
- */
-export function validateFollowUpDecision(value: unknown): FollowUpDecision | null {
-  if (typeof value !== 'object' || value === null) return null
-  const record = value as Record<string, unknown>
-  if (typeof record.ask_follow_up !== 'boolean') return null
-  if (typeof record.question !== 'string') return null
-  if (record.ask_follow_up) {
-    if (!isValidQuestionText(record.question)) return null
-    return { ask_follow_up: true, question: record.question.trim() }
-  }
-  return { ask_follow_up: false, question: '' }
-}
 
 /* ----------------------------------------------------- profile extraction */
 

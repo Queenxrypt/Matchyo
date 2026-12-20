@@ -12,10 +12,10 @@ import type { TurnResponse } from '../interviews/types'
 const UNEXPECTED = 'Something went wrong. Please try again.'
 
 /**
- * The event-specific AI interview: one question at a time, progress through
- * the six core questions, automatic save-and-resume, and explicit states for
- * retries and unavailable AI. Every write goes through the server endpoint;
- * the database enforces sequencing and the two-follow-up cap.
+ * The event-specific interview: the six approved core questions, asked one at
+ * a time in a fixed order, with progress, automatic save-and-resume, and an
+ * error screen with retry. Every write goes through the server endpoint; the
+ * database enforces the sequence. AI is used afterwards, for the profile.
  */
 export function InterviewPage() {
   const { slug } = useParams<{ slug: string }>()
@@ -140,7 +140,7 @@ export function InterviewPage() {
         Build your profile
       </h1>
       <p className="mt-5 max-w-2xl leading-relaxed text-warm-white/80">
-        Answer a few questions about yourself for this hackathon. Your progress is saved
+        Answer six short questions about yourself for this hackathon. Your progress is saved
         automatically — you can leave and pick up where you left off any time.
       </p>
 
@@ -148,11 +148,8 @@ export function InterviewPage() {
       <div className="mt-8 max-w-xl" aria-live="polite">
         <div className="flex items-center justify-between text-sm text-grey">
           <span>
-            Core question {Math.min(answeredCores + (pendingIsQuestion ? 1 : 0), totalCores)} of{' '}
+            Question {Math.min(answeredCores + (pendingIsQuestion ? 1 : 0), totalCores)} of{' '}
             {totalCores}
-          </span>
-          <span>
-            {turn?.followUpsUsed ?? 0}/2 follow-ups used
           </span>
         </div>
         <div
@@ -169,14 +166,6 @@ export function InterviewPage() {
         </div>
       </div>
 
-      {!turn?.followUpsAvailable && (
-        <div className="mt-6 max-w-xl">
-          <FormAlert tone="info">
-            AI follow-ups are unavailable right now, so you’ll be asked the six main questions only.
-          </FormAlert>
-        </div>
-      )}
-
       {/* Transcript */}
       <ol className="mt-8 space-y-4">
         {(turn?.messages ?? []).map((m) => (
@@ -189,31 +178,15 @@ export function InterviewPage() {
             }
           >
             <p className="text-xs font-semibold tracking-widest text-grey uppercase">
-              {m.role === 'question'
-                ? m.followUpIndex > 0
-                  ? `Interviewer · follow-up`
-                  : 'Interviewer'
-                : 'You'}
+              {m.role === 'question' ? 'Interviewer' : 'You'}
             </p>
             <p className="mt-2 leading-relaxed text-warm-white/90">{m.content}</p>
           </li>
         ))}
       </ol>
 
-      {/* Pending question + answer form, or retry state */}
-      {turn?.requiresRetry ? (
-        <div className="mt-8 max-w-xl rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-6 sm:p-8">
-          <FormAlert tone="info">
-            Your answer is saved, but the next question couldn’t be generated. Nothing was lost —
-            try again to continue.
-          </FormAlert>
-          <div className="mt-4">
-            <Button variant="primary" onClick={() => void handleRetry()} disabled={busy !== null}>
-              {busy === 'retry' ? 'Retrying…' : 'Continue'}
-            </Button>
-          </div>
-        </div>
-      ) : pendingIsQuestion ? (
+      {/* Pending question + answer form */}
+      {pendingIsQuestion ? (
         <form
           noValidate
           onSubmit={(event) => {
@@ -230,7 +203,7 @@ export function InterviewPage() {
               if (answerError) setAnswerError(null)
             }}
             error={answerError ?? undefined}
-            hint="Write as much or as little as you like — a follow-up may ask for more."
+            hint="Write as much or as little as you like."
             disabled={busy !== null}
             rows={4}
           />
@@ -241,8 +214,15 @@ export function InterviewPage() {
           </div>
         </form>
       ) : (
+        // No pending question (for example a turn interrupted after the answer
+        // was saved): the answer is kept, and Continue asks for the next one.
         <div className="mt-8 max-w-xl">
-          <FormAlert tone="info">Your interview is complete.</FormAlert>
+          <FormAlert tone="info">Your last answer is saved.</FormAlert>
+          <div className="mt-4">
+            <Button variant="primary" onClick={() => void handleRetry()} disabled={busy !== null}>
+              {busy === 'retry' ? 'Continuing…' : 'Continue'}
+            </Button>
+          </div>
         </div>
       )}
     </Container>

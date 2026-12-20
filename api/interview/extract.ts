@@ -42,7 +42,7 @@ export type ExtractResponse = {
   profile: ParticipantProfile
   /** True when the stored draft is empty because extraction failed or AI was unavailable: manual entry is needed. */
   extractionFailed: boolean
-  /** False when no Fireworks key is configured: AI extraction (and follow-ups) are unavailable. */
+  /** False when no Fireworks key is configured: AI profile extraction is unavailable. */
   aiAvailable: boolean
 }
 

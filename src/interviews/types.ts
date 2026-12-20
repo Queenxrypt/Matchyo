@@ -43,10 +43,7 @@ export type ParticipantProfileStatus = ParticipantProfileStatusRow
 export type TurnResponse = {
   status: 'in_progress' | 'completed'
   currentCoreIndex: number
-  followUpsUsed: number
   coreQuestionCount: number
-  requiresRetry: boolean
-  followUpsAvailable: boolean
   messages: Array<{
     id: string
     role: 'question' | 'answer'

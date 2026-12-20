@@ -21,7 +21,7 @@ Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF
 - Connection requests and accepted connections
 - The participation-monitoring side of the admin dashboard
 
-**Not yet verified live:** the relevance of AI follow-up questions and the quality of profile extraction with the production Fireworks key.
+**Not yet verified live:** the quality of AI profile extraction with the production Fireworks key.
 
 ## Tech stack
 
@@ -57,12 +57,12 @@ vercel dev
 |---|---|---|---|
 | `VITE_SUPABASE_URL` | **Required** | Browser and server | Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | **Required** | Browser and server | Supabase publishable (public) key |
-| `FIREWORKS_API_KEY` | Optional, needed for AI features | Server only | Fireworks AI inference for interview follow-ups and profile extraction |
+| `FIREWORKS_API_KEY` | Optional, needed for AI features | Server only | Fireworks AI inference for profile extraction |
 | `FIREWORKS_MODEL` | Optional | Server only | Model id. Default: `accounts/fireworks/models/deepseek-v4p1-flash` |
 | `FIREWORKS_BASE_URL` | Optional | Server only | OpenAI-compatible base URL. Default: `https://api.fireworks.ai/inference/v1` |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Optional | Server only | Server-side names the `api/` functions read first; they fall back to the `VITE_` values |
 
-- Without `FIREWORKS_API_KEY`, the interview still asks the six core questions (with no AI follow-ups) and the profile starts as a blank draft for manual entry. The pages tell the participant when AI is unavailable.
+- Without `FIREWORKS_API_KEY`, the interview still asks the six core questions and the profile starts as a blank draft for manual entry. The page tells the participant when AI is unavailable.
 - Only `VITE_`-prefixed variables are bundled into browser code. Never give a secret a `VITE_` prefix, and never commit `.env` files.
 - No service-role key is used: the server functions run as the signed-in participant.
 
@@ -126,7 +126,7 @@ insert into public.admin_roles (user_id) values ('<your-user-id>');
 
 Each hackathon membership has its own interview and its own profile; data from one hackathon is never reused for another.
 
-- **Interview** (`/hackathons/:slug/interview`): six approved core questions, asked one at a time, with at most two AI follow-up questions per core question. Every answer is saved as it's submitted, so leaving and returning resumes at the pending question. If the next question can't be generated after an answer is saved, the answer is kept and the page offers a retry.
+- **Interview** (`/hackathons/:slug/interview`): the six approved core questions, asked one at a time in a fixed order — no follow-ups and no AI during the interview itself. Every answer is saved as it's submitted, so leaving and returning resumes at the pending question. If a turn is interrupted after an answer is saved, the answer is kept and the page offers a Continue button.
 - **Profile** (`/hackathons/:slug/profile`): when the interview is complete, Fireworks AI extracts a structured profile: skills, project interests, building experience, preferred roles, hackathon goal and teammate preferences. The participant can edit every section and must **confirm** the profile before it can be used for matching. Editing a confirmed profile returns it to draft until it's confirmed again. Empty sections are allowed and nothing is invented, but a completely blank profile can't be confirmed.
 - **When AI is unavailable** (no key configured, or the provider fails), the interview continues with the six core questions and the profile starts as a blank draft for manual entry. The interface says so; a blank draft is never presented as AI-generated.
 - **Extraction protection:** each extraction is claimed atomically in the database. Only one can run per membership at a time, retries wait out a 30-second cooldown, abandoned claims expire after 90 seconds, and claim tokens stop stale requests from touching a newer claim. A successful extraction is never repeated, even if its result was empty.
@@ -175,7 +175,7 @@ supabase/
 ## Fireworks Nexus vs. Fireworks AI
 
 - **Fireworks Nexus** is part of the *development workflow*: Claude Code uses it as its coding-agent model routing layer. The application never calls it.
-- **Fireworks AI** is the *runtime AI service*. Today Matchyo uses it for interview follow-up questions and profile extraction, always server-side. Embeddings and AI match explanations are planned with matching and are not implemented yet.
+- **Fireworks AI** is the *runtime AI service*. Today Matchyo uses it for profile extraction, always server-side. The interview itself uses six fixed questions and no AI. Embeddings and AI match explanations are planned with matching and are not implemented yet.
 
 ## Security notes
 

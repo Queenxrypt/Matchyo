@@ -1,55 +1,12 @@
 ﻿import { describe, expect, it } from 'vitest'
-import {
-  FOLLOW_UP_DECISION_SCHEMA,
-  PROFILE_EXTRACTION_SCHEMA,
-  validateExtractedProfile,
-  validateFollowUpDecision,
-} from './schemas'
+import { PROFILE_EXTRACTION_SCHEMA, validateExtractedProfile } from './schemas'
 import { EMPTY_PROFILE_FIELDS, PROFILE_ITEM_MAX_LENGTH, PROFILE_MAX_ITEMS, PROFILE_TEXT_MAX_LENGTH } from '../src/interviews/logic'
 
 /**
- * The validators are the trust boundary for model output: every shape and
- * limit violation must be rejected. Rules mirror migration 0005 and the
- * src/interviews/logic.ts validators they reuse.
+ * The extraction validator is the trust boundary for model output: every
+ * shape and limit violation must be rejected. Rules mirror migration 0005 and
+ * the src/interviews/logic.ts validators they reuse.
  */
-
-describe('validateFollowUpDecision', () => {
-  it('accepts a decision to ask a follow-up and trims the question', () => {
-    expect(validateFollowUpDecision({ ask_follow_up: true, question: '  Which stack?  ' })).toEqual({
-      ask_follow_up: true,
-      question: 'Which stack?',
-    })
-  })
-
-  it('accepts a decision not to ask and discards any question text', () => {
-    expect(validateFollowUpDecision({ ask_follow_up: false, question: 'ignored junk' })).toEqual({
-      ask_follow_up: false,
-      question: '',
-    })
-  })
-
-  it('rejects non-objects, wrong types and missing keys', () => {
-    expect(validateFollowUpDecision(null)).toBeNull()
-    expect(validateFollowUpDecision('yes')).toBeNull()
-    expect(validateFollowUpDecision({ ask_follow_up: 'true', question: 'x' })).toBeNull()
-    expect(validateFollowUpDecision({ question: 'x' })).toBeNull()
-    expect(validateFollowUpDecision({ ask_follow_up: true })).toBeNull()
-  })
-
-  it('rejects a follow-up decision with an unusable question', () => {
-    expect(validateFollowUpDecision({ ask_follow_up: true, question: '   ' })).toBeNull()
-    expect(
-      validateFollowUpDecision({ ask_follow_up: true, question: 'q'.repeat(8001) }),
-    ).toBeNull()
-  })
-
-  it('keeps the schema strict: both fields required, no extra properties', () => {
-    const schema = FOLLOW_UP_DECISION_SCHEMA.schema
-    expect(schema.required).toContain('ask_follow_up')
-    expect(schema.required).toContain('question')
-    expect(schema.additionalProperties).toBe(false)
-  })
-})
 
 describe('validateExtractedProfile', () => {
   it('accepts a complete extraction and normalizes it', () => {

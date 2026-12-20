@@ -86,10 +86,7 @@ describe('endpoint calls', () => {
       jsonResponse(200, {
         status: 'in_progress',
         currentCoreIndex: 0,
-        followUpsUsed: 0,
         coreQuestionCount: 6,
-        requiresRetry: false,
-        followUpsAvailable: true,
         messages: [],
       }),
     )

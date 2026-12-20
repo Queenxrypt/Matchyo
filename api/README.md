@@ -21,11 +21,9 @@ Starts, resumes and advances the participant's interview for one hackathon.
 
 - Body: `{ slug, questionMessageId?, answerText? }`. Send no answer to start or resume; send `answerText` together with the id of the pending question to answer it.
 - Starts the interview with its first core question if none exists (atomic and idempotent).
-- Saves the answer **before** any AI call. A stale or duplicate submission is not saved twice; the current state is returned instead.
-- Decides the next step: an AI follow-up question (Fireworks, at most two per core question), the next of the six core questions, or completion after all six are answered.
-- Response: `{ status, currentCoreIndex, followUpsUsed, coreQuestionCount, requiresRetry, followUpsAvailable, messages[] }`.
-  - `requiresRetry: true` means the answer was saved but the next question couldn't be generated; repeat the call without an answer to continue.
-  - `followUpsAvailable: false` means no Fireworks key is configured; only the six core questions are asked.
+- Saves the answer first. A stale or duplicate submission is not saved twice; the current state is returned instead.
+- Immediately appends the next of the six approved core questions in order (no AI, no follow-ups), or completes the interview after the sixth answer.
+- Response: `{ status, currentCoreIndex, coreQuestionCount, messages[] }`.
 
 ### `POST /api/interview/extract` — `interview/extract.ts`
 

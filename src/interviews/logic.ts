@@ -5,9 +5,11 @@ import type { Interview, InterviewMessage, ParticipantProfile, ProfileFields } f
  * interview state, progress and field validation. No Supabase or network
  * access here, so everything is unit-testable without a server.
  *
- * The rules mirror migration 0005, which is the enforcement boundary: the
- * database transition functions reject anything that breaks the sequence.
- * These helpers let the server and UI predict and validate the same rules.
+ * The interview is a fixed sequence of the six core questions, asked one at a
+ * time with no follow-ups. The rules mirror migration 0005, which is the
+ * enforcement boundary: the database transition functions reject anything
+ * that breaks the sequence. These helpers let the server and UI predict and
+ * validate the same rules.
  */
 
 /* ------------------------------------------------------------------ questions */
@@ -23,9 +25,6 @@ export const CORE_QUESTIONS: readonly string[] = [
 ]
 
 export const CORE_QUESTION_COUNT = CORE_QUESTIONS.length
-
-/** At most two follow-ups per core question (brief section 7, enforced in 0005). */
-export const MAX_FOLLOW_UPS_PER_CORE = 2
 
 /** Length limits mirroring the check constraints in migration 0005. */
 export const ANSWER_MAX_LENGTH = 8000
@@ -61,7 +60,7 @@ export type InterviewPhase =
   | 'not_started'
   /** In progress and the latest message is a question waiting for an answer. */
   | 'awaiting_answer'
-  /** In progress and the latest message is an answer: the next question still has to be decided and saved (also the retry state after an interrupted AI request). */
+  /** In progress and the latest message is an answer: the next question still has to be saved (also the resume state after an interrupted turn). */
   | 'awaiting_question'
   /** All six core questions answered; ready for extraction. */
   | 'completed'
@@ -88,44 +87,28 @@ export type InterviewProgress = {
   /** 1-based number of the core question currently in progress (1-6). */
   coreQuestionNumber: number
   coreQuestionCount: number
-  followUpsUsed: number
-  followUpsRemaining: number
 }
 
 export function progressOf(interview: Interview): InterviewProgress {
   return {
     coreQuestionNumber: interview.current_core_index + 1,
     coreQuestionCount: CORE_QUESTION_COUNT,
-    followUpsUsed: interview.follow_ups_used,
-    followUpsRemaining: Math.max(0, MAX_FOLLOW_UPS_PER_CORE - interview.follow_ups_used),
   }
 }
 
-/** How many follow-ups may still be asked for the current core question. */
-export function followUpsRemaining(interview: Interview): number {
-  return Math.max(0, MAX_FOLLOW_UPS_PER_CORE - interview.follow_ups_used)
-}
-
-export type QuestionPosition = { coreIndex: number; followUpIndex: number }
+export type QuestionPosition = { coreIndex: number }
 
 /**
- * Where the next question may go once the pending question has been answered.
- * `followUp: true` asks for the next follow-up of the current core question;
- * `false` asks for the next core question.
- *
- * Returns null when that move is not allowed: a follow-up beyond the cap, or
- * a next core question after the last core question (which means the
- * interview should be completed instead). Mirrors interview_append_question().
+ * The next core question to ask once the pending question has been answered,
+ * in the fixed order. Returns null after the sixth core question (the
+ * interview should be completed instead) or when the interview is not in
+ * progress. Mirrors interview_append_question() with follow_up_index 0.
  */
-export function nextQuestionPosition(interview: Interview, followUp: boolean): QuestionPosition | null {
+export function nextQuestionPosition(interview: Interview): QuestionPosition | null {
   if (interview.status !== 'in_progress') return null
-  if (followUp) {
-    if (interview.follow_ups_used >= MAX_FOLLOW_UPS_PER_CORE) return null
-    return { coreIndex: interview.current_core_index, followUpIndex: interview.follow_ups_used + 1 }
-  }
   const next = interview.current_core_index + 1
   if (next >= CORE_QUESTION_COUNT) return null
-  return { coreIndex: next, followUpIndex: 0 }
+  return { coreIndex: next }
 }
 
 /* ------------------------------------------------------------------ validation */
@@ -141,12 +124,6 @@ export function validateAnswer(content: string): string | null {
   if (!trimmed) return 'Write an answer before continuing.'
   if (content.length > ANSWER_MAX_LENGTH) return `Keep your answer under ${ANSWER_MAX_LENGTH} characters.`
   return null
-}
-
-/** Guard for AI-generated follow-up text before it is shown or saved. */
-export function isValidQuestionText(text: string): boolean {
-  const trimmed = text.trim()
-  return trimmed.length > 0 && text.length <= ANSWER_MAX_LENGTH
 }
 
 export type ProfileFieldErrors = Partial<Record<keyof ProfileFields, string>>

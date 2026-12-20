@@ -66,9 +66,8 @@ AI must provide real product value, not decorative or token integrations.
 
 ### Interview
 
-- Follow the six approved core questions.
-- Ask one question at a time.
-- Allow a maximum of two relevant follow-ups per core question.
+- Follow the six approved core questions, in a fixed order, one at a time.
+- Do not generate follow-up questions; the interview is exactly the six core questions.
 - Support saving and resuming interviews.
 - Validate structured AI outputs.
 - Preserve interview state and completion status.
