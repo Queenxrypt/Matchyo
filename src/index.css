@@ -1,5 +1,24 @@
 @import 'tailwindcss';
 
+/*
+ * Hover styles apply whenever ANY attached input can hover (a mouse or
+ * trackpad), not only when the primary pointer can. Tailwind v4's default
+ * `hover` checks `(hover: hover)`, which is false on touch-screen laptops even
+ * with a mouse connected, so hover feedback silently disappeared there.
+ * Touch-only phones still get no sticky hover states.
+ */
+@custom-variant hover {
+  @media (any-hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* Re-registered after `hover` so pressed styles are emitted later and win
+ * while a hovered element is being pressed. */
+@custom-variant active (&:active);
+
 /* Matchyo brand tokens — dark-first identity (see CLAUDE.md and the brand board). */
 @theme {
   --color-ink: #161316;
@@ -48,6 +67,17 @@
   :focus-visible {
     outline: 2px solid var(--color-orange);
     outline-offset: 2px;
+  }
+
+  /* Tailwind v4 no longer gives buttons a pointer cursor; restore it for every
+   * enabled clickable control so the interface signals what can be clicked. */
+  button:not(:disabled):not([aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  select:not(:disabled),
+  label:has(> input[type='checkbox']:not(:disabled)),
+  input[type='checkbox']:not(:disabled) {
+    cursor: pointer;
   }
 
   /* Respect users who prefer less motion: colour changes still apply

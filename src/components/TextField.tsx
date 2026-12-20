@@ -36,7 +36,7 @@ function FieldShell({ label, error, hint, hideLabel = false, children }: FieldSh
 }
 
 const controlClass = (error?: string) =>
-  `mt-2 block w-full rounded-xl border bg-ink/70 px-4 py-3 text-[0.95rem] text-warm-white placeholder:text-grey/60 transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${
+  `mt-2 block w-full rounded-xl border bg-ink/70 px-4 py-3 text-[0.95rem] text-warm-white placeholder:text-grey/60 transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${
     error ? 'border-coral' : 'border-warm-white/20 hover:border-warm-white/40'
   }`
 

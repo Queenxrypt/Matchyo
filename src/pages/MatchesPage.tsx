@@ -135,7 +135,10 @@ export function MatchesPage() {
           )}
           <p className="mt-8 text-sm text-grey">
             {data.matches.length} recommendation{data.matches.length === 1 ? '' : 's'} ·{' '}
-            <Link to={`/hackathons/${data.hackathon.slug}/profile`} className="text-warm-white underline-offset-4 hover:underline">
+            <Link
+              to={`/hackathons/${data.hackathon.slug}/profile`}
+              className="text-warm-white underline decoration-transparent underline-offset-4 transition-colors duration-200 hover:text-orange hover:decoration-current active:text-coral motion-reduce:transition-none"
+            >
               Your profile
             </Link>
           </p>

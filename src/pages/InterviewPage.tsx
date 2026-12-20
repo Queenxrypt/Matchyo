@@ -250,10 +250,10 @@ export function InterviewPage() {
                       aria-pressed={selected}
                       onClick={() => toggleSuggestion(suggestion)}
                       disabled={busy !== null}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 ${
                         selected
-                          ? 'border-orange bg-orange/15 text-warm-white'
-                          : 'border-warm-white/20 text-warm-white/80 hover:border-warm-white/40 hover:text-warm-white'
+                          ? 'border-orange bg-orange/15 text-warm-white hover:bg-orange/25 active:bg-orange/30'
+                          : 'border-warm-white/20 text-warm-white/80 hover:border-warm-white/45 hover:bg-warm-white/[0.06] hover:text-warm-white active:bg-warm-white/10'
                       }`}
                     >
                       {selected && (

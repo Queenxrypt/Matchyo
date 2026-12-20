@@ -65,7 +65,7 @@ export function SignupPage() {
       <Link
         to="/login"
         state={location.state}
-        className="font-semibold text-orange underline-offset-4 hover:underline"
+        className="font-semibold text-orange underline decoration-transparent underline-offset-4 transition-colors duration-200 hover:text-coral hover:decoration-current active:text-coral/80 motion-reduce:transition-none"
       >
         Log in
       </Link>

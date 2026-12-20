@@ -8,6 +8,17 @@ import { Wordmark } from '../components/Wordmark'
 
 const currentYear = new Date().getFullYear()
 
+/**
+ * Shared link feedback. Inactive links tint orange and fade in a faint
+ * underline on hover; the current page keeps a solid orange underline in
+ * warm white, so hover never looks like the active state.
+ */
+const LINK_BASE =
+  'rounded-sm underline underline-offset-[6px] transition-colors duration-200 ease-out motion-reduce:transition-none'
+const LINK_IDLE = 'text-warm-white/85 decoration-transparent hover:text-orange hover:decoration-orange/40 active:text-coral'
+const LINK_CURRENT = 'text-warm-white decoration-orange hover:text-orange'
+const FOOTER_LINK = `${LINK_BASE} text-warm-white/80 decoration-transparent hover:text-orange hover:decoration-orange/40 active:text-coral`
+
 /** Nav link with a clear active-page indicator and smooth colour feedback. */
 function MainNavLink({
   to,
@@ -21,13 +32,7 @@ function MainNavLink({
   return (
     <NavLink
       to={to}
-      className={({ isActive }) =>
-        `rounded-sm transition-colors hover:text-orange ${className} ${
-          isActive
-            ? 'text-warm-white underline decoration-orange underline-offset-[6px]'
-            : 'text-warm-white/85'
-        }`
-      }
+      className={({ isActive }) => `${LINK_BASE} ${className} ${isActive ? LINK_CURRENT : LINK_IDLE}`}
     >
       {children}
     </NavLink>
@@ -99,7 +104,7 @@ function MobileMenu() {
         aria-expanded={open}
         aria-controls="mobile-nav"
         onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-2 rounded-full border border-warm-white/35 px-4 py-1.5 text-sm font-semibold text-warm-white transition-colors hover:border-warm-white/70 active:border-warm-white active:bg-warm-white/5"
+        className="inline-flex items-center gap-2 rounded-full border border-warm-white/35 px-4 py-1.5 text-sm font-semibold text-warm-white transition-colors duration-200 ease-out hover:border-warm-white/75 hover:bg-warm-white/[0.06] active:border-warm-white active:bg-warm-white/10 motion-reduce:transition-none"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-4">
           {open ? (
@@ -127,10 +132,7 @@ function MobileMenu() {
               </MainNavLink>
             </li>
             <li>
-              <a
-                href="/#how-it-works"
-                className="block rounded-sm py-1 text-warm-white/85 transition-colors hover:text-orange"
-              >
+              <a href="/#how-it-works" className={`${LINK_BASE} ${LINK_IDLE} block py-1`}>
                 How it works
               </a>
             </li>
@@ -184,7 +186,10 @@ export function RootLayout() {
 
       <header className="relative z-20">
         <Container className="flex h-18 items-center justify-between gap-4">
-          <Link to="/" className="shrink-0 rounded-sm">
+          <Link
+            to="/"
+            className="shrink-0 rounded-sm opacity-100 transition-opacity duration-200 hover:opacity-85 active:opacity-75 motion-reduce:transition-none"
+          >
             <Wordmark size="sm" />
           </Link>
 
@@ -194,10 +199,7 @@ export function RootLayout() {
                 <MainNavLink to="/hackathons">Hackathons</MainNavLink>
               </li>
               <li>
-                <a
-                  href="/#how-it-works"
-                  className="rounded-sm text-warm-white/85 transition-colors hover:text-orange"
-                >
+                <a href="/#how-it-works" className={`${LINK_BASE} ${LINK_IDLE}`}>
                   How it works
                 </a>
               </li>
@@ -236,7 +238,7 @@ export function RootLayout() {
               <li>
                 <Link
                   to="/hackathons"
-                  className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                  className={FOOTER_LINK}
                 >
                   Hackathons
                 </Link>
@@ -244,7 +246,7 @@ export function RootLayout() {
               <li>
                 <a
                   href="/#how-it-works"
-                  className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                  className={FOOTER_LINK}
                 >
                   How it works
                 </a>
@@ -253,7 +255,7 @@ export function RootLayout() {
                 <li>
                   <Link
                     to="/my-hackathons"
-                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                    className={FOOTER_LINK}
                   >
                     My hackathons
                   </Link>
@@ -262,7 +264,7 @@ export function RootLayout() {
                 <li>
                   <Link
                     to="/signup"
-                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                    className={FOOTER_LINK}
                   >
                     Create an account
                   </Link>
@@ -272,7 +274,7 @@ export function RootLayout() {
                 <li>
                   <Link
                     to="/admin/hackathons"
-                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                    className={FOOTER_LINK}
                   >
                     Admin
                   </Link>

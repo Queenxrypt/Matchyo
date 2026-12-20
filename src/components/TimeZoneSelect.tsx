@@ -162,8 +162,8 @@ export function TimeZoneSelect({ label, value, onChange, error, hint, disabled, 
           event.preventDefault()
           select(option.zone)
         }}
-        className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-sm ${
-          active ? 'bg-warm-white/10' : ''
+        className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors duration-150 motion-reduce:transition-none ${
+          active ? 'bg-warm-white/10' : 'hover:bg-warm-white/[0.06]'
         } ${selected ? 'text-orange' : 'text-warm-white/85'}`}
       >
         <span>{option.label}</span>

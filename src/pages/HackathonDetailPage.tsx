@@ -398,7 +398,10 @@ export function HackathonDetailPage() {
 
             <p className="text-xs text-grey">
               Browse more in{' '}
-              <Link to="/hackathons" className="text-orange underline-offset-4 hover:underline">
+              <Link
+                to="/hackathons"
+                className="text-orange underline decoration-transparent underline-offset-4 transition-colors duration-200 hover:text-coral hover:decoration-current active:text-coral/80 motion-reduce:transition-none"
+              >
                 hackathon discovery
               </Link>
               .

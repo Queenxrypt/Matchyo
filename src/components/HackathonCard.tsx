@@ -42,12 +42,12 @@ export function HackathonCard({ hackathon, joined = false, className = '' }: Hac
   return (
     <Link
       to={`/hackathons/${hackathon.slug}`}
-      className={`group flex flex-col gap-4 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-6 transition-colors hover:border-orange/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${className}`}
+      className={`group flex flex-col gap-4 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-6 transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-orange/60 hover:shadow-[0_18px_40px_-24px_rgb(255_109_41/0.55)] active:translate-y-0 active:border-orange/80 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-widest text-grey uppercase">{hackathon.organiser}</p>
-          <h3 className="mt-2 text-xl leading-snug font-semibold text-warm-white group-hover:text-orange">
+          <h3 className="mt-2 text-xl leading-snug font-semibold text-warm-white transition-colors duration-200 group-hover:text-orange motion-reduce:transition-none">
             {hackathon.name}
           </h3>
         </div>
