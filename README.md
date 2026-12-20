@@ -10,7 +10,7 @@ Matchyo is an AI-powered hackathon teammate discovery and matching platform. Par
 
 - **Live app:** https://matchyo.vercel.app
 - **Repository:** https://github.com/Queenxrypt/Matchyo
-- **Built for:** Fireworks Ultra-fast Buildathon, Indie track (see [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the full product scope)
+- **Built for:** Fireworks Ultra-fast Buildathon, Indie track
 
 ---
 

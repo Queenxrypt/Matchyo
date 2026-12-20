@@ -4,7 +4,7 @@
 
 ## 1. Source of truth
 
-`PROJECT_BRIEF.md` defines the approved product, MVP scope, architecture and acceptance criteria.
+`README.md` describes the product, the implemented and out-of-scope features, the architecture and the honest current status. The approved product decisions recorded there are the source of truth.
 
 `CLAUDE.md` defines Claude Code's project-specific workflow.
 

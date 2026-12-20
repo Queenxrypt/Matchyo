@@ -6,7 +6,7 @@ You are working on Matchyo, an AI-powered hackathon teammate discovery and match
 
 Official tagline: "Find your people. Build together."
 
-Read `PROJECT_BRIEF.md` before making product or architecture decisions. Read `AGENTS.md` for shared engineering rules.
+Before making product or architecture decisions, read `README.md` for the product overview, architecture and current status. Read `AGENTS.md` for shared engineering rules.
 
 ## Hackathon context
 
@@ -23,7 +23,7 @@ Do not confuse Fireworks Nexus with the Fireworks runtime API.
 
 ## Core instructions
 
-1. Follow `PROJECT_BRIEF.md` as the source of truth for product scope.
+1. Follow the approved product scope described in `README.md`; it is the source of truth for what is built.
 2. Follow `AGENTS.md` for engineering, security and testing requirements.
 3. Build incrementally. Do not attempt to implement the entire product in one task.
 4. Prioritise a complete, working participant journey.

@@ -41,3 +41,9 @@ lerna-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+.vercel
+.env*
+
+# Private product brief (kept local only, never committed)
+PROJECT_BRIEF.md
