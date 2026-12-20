@@ -3,6 +3,8 @@
  * Supabase Auth remains the authority and re-validates everything server-side.
  */
 
+import { validateDisplayName } from '../account/displayName'
+
 export const PASSWORD_MIN_LENGTH = 8
 // bcrypt, which Supabase uses for password hashing, only reads the first 72 bytes.
 export const PASSWORD_MAX_LENGTH = 72
@@ -37,10 +39,12 @@ export function validateLogin(values: LoginFields): FieldErrors<keyof LoginField
   return errors
 }
 
-export type SignupFields = { email: string; password: string; confirmPassword: string }
+export type SignupFields = { displayName: string; email: string; password: string; confirmPassword: string }
 
 export function validateSignup(values: SignupFields): FieldErrors<keyof SignupFields> {
   const errors: FieldErrors<keyof SignupFields> = {}
+  const displayName = validateDisplayName(values.displayName)
+  if (displayName) errors.displayName = displayName
   const email = validateEmail(values.email)
   if (email) errors.email = email
   const password = validateNewPassword(values.password)

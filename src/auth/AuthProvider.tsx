@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { ensureMyDisplayName, saveMyDisplayName } from '../account/api'
+import { displayNameFromMetadata, normalizeDisplayName } from '../account/displayName'
 import { fetchIsAdmin } from '../hackathons/api'
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -59,6 +61,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [configured, userId])
 
+  // Display-name safety net: on every sign-in, if the account has no
+  // display name yet but chose one at sign-up (kept in user metadata), save
+  // it now. Covers sign-ups with no immediate session (email confirmation)
+  // and a failed first save. Best effort: failures are ignored here, and the
+  // dashboard lets the participant add or fix their name.
+  const signUpName = displayNameFromMetadata(session?.user?.user_metadata)
+  useEffect(() => {
+    if (!configured || !userId || !signUpName) return
+    ensureMyDisplayName({ id: userId, user_metadata: { display_name: signUpName } }).catch(() => {})
+  }, [configured, userId, signUpName])
+
   // false when signed out; null while the check for this user is in flight.
   const isAdmin = !configured || !userId ? false : adminCheck?.userId === userId ? adminCheck.isAdmin : null
 
@@ -80,11 +93,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const signUp = useCallback(
-    async (email: string, password: string): Promise<SignUpResult> => {
+    async (email: string, password: string, displayName: string): Promise<SignUpResult> => {
       if (!configured) return NOT_CONFIGURED
       try {
-        const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password })
+        const name = normalizeDisplayName(displayName)
+        const { data, error } = await getSupabase().auth.signUp({
+          email: email.trim(),
+          password,
+          // Kept in user metadata so the sign-in safety net can apply it later.
+          options: { data: { display_name: name } },
+        })
         if (error) return { ok: false, message: authErrorMessage(error) }
+        // With a session, save the name to the account profile right away.
+        // A failure here doesn't fail sign-up: the safety net retries on sign-in.
+        if (data.session && data.user) {
+          await saveMyDisplayName(data.user.id, name)
+        }
         // With email confirmation disabled Supabase returns a session immediately.
         // If confirmation is ever re-enabled, there is no session until the link is clicked.
         return { ok: true, needsEmailConfirmation: !data.session }

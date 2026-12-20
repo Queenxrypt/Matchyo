@@ -52,3 +52,13 @@ Confirms a draft profile, which is required before the profile can be used for m
 - Body: `{ slug }`.
 - At least one section must be filled in; a completely blank profile cannot be confirmed.
 - Response: `{ profile }`. `400` for a blank profile, `404` if no profile exists yet, `409` if it is already confirmed.
+
+### `POST /api/matching/list` — `matching/list.ts`
+
+Teammate recommendations for one hackathon the caller has joined. No AI is called.
+
+- Body: `{ slug }`. Only the slug selects the hackathon; any other field is ignored.
+- Candidates come from the migration 0008 `matching_candidates()` function under the caller's JWT: other confirmed members of the same published hackathon, never the caller, never drafts, matching fields only.
+- Scores and explanations come from `server/matching/scoring.ts` (deterministic; same input, same output).
+- Response: `{ state: 'ready', hackathon, matches[] }` (matches may be empty) or `{ state: 'profile_required', hackathon, profileStatus: 'missing' | 'draft' }`.
+- `404` when the hackathon is unavailable (unknown or unpublished) or the caller isn't a member; `429` when rate-limited.

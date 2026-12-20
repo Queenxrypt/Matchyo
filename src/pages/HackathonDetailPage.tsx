@@ -53,7 +53,7 @@ function TimeWithLocal({ iso, timeZone }: { iso: string; timeZone?: string | nul
   )
 }
 
-/** Next-step CTA for a member: interview, profile review, or confirmed profile. */
+/** Next-step CTA for a member: interview, profile review, or matching once the profile is confirmed. */
 function InterviewFlowActions({
   slug,
   state,
@@ -68,7 +68,10 @@ function InterviewFlowActions({
         <span className="inline-flex items-center rounded-full border border-orange/60 bg-orange/15 px-2.5 py-0.5 text-xs font-medium text-orange">
           Profile confirmed
         </span>
-        <div>
+        <div className="flex flex-wrap gap-2">
+          <ButtonRouteLink to={`/hackathons/${slug}/matches`} variant="primary" size="sm">
+            Find teammates
+          </ButtonRouteLink>
           <ButtonRouteLink to={`/hackathons/${slug}/profile`} variant="outline" size="sm">
             View your profile
           </ButtonRouteLink>

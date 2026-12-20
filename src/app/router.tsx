@@ -6,6 +6,8 @@ import { HackathonsPage } from '../pages/HackathonsPage'
 import { InterviewPage } from '../pages/InterviewPage'
 import { LandingPage } from '../pages/LandingPage'
 import { LoginPage } from '../pages/LoginPage'
+import { MatchProfilePage } from '../pages/MatchProfilePage'
+import { MatchesPage } from '../pages/MatchesPage'
 import { MyHackathonsPage } from '../pages/MyHackathonsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProfileReviewPage } from '../pages/ProfileReviewPage'
@@ -40,6 +42,9 @@ export const routes: RouteObject[] = [
           // Event-specific interview and profile (participant data; sign-in required).
           { path: 'hackathons/:slug/interview', element: <InterviewPage /> },
           { path: 'hackathons/:slug/profile', element: <ProfileReviewPage /> },
+          // Teammate matching (Stage 5): same-hackathon recommendations and their profiles.
+          { path: 'hackathons/:slug/matches', element: <MatchesPage /> },
+          { path: 'hackathons/:slug/matches/:profileId', element: <MatchProfilePage /> },
         ],
       },
       {

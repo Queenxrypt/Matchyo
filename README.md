@@ -2,7 +2,7 @@
 
 **Find your people. Build together.**
 
-Matchyo is an AI-powered hackathon teammate discovery and matching platform. Participants join a hackathon, complete a short structured AI interview, review and confirm their generated profile, and — once matching is built — receive transparent, explained teammate recommendations from people in the same event.
+Matchyo is an AI-powered hackathon teammate discovery and matching platform. Participants join a hackathon, complete a short structured interview, review and confirm their AI-generated profile, and receive transparent, explained teammate recommendations from people in the same event.
 
 Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the full product scope.
 
@@ -14,10 +14,11 @@ Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF
 - Hackathon discovery, details, joining and My Hackathons
 - Internal admin listing management (create, edit, publish, unpublish)
 - Event-specific AI interview and participant profiles: server endpoints, participant pages, and Supabase migrations 0001–0007 with Row Level Security
+- Teammate matching (Stage 5): per-hackathon recommendations with deterministic, explainable scores (migration 0008)
 
 **Not yet implemented**
 
-- Teammate matching, embeddings and AI match explanations
+- Embeddings and AI-written match explanations (today's explanations are generated deterministically from profile data)
 - Connection requests and accepted connections
 - The participation-monitoring side of the admin dashboard
 
@@ -90,8 +91,9 @@ The schema lives in version-controlled SQL files in [`supabase/migrations/`](sup
 5. `0005_interviews_and_profiles.sql` — interviews, transcript messages and participant profiles, plus the `SECURITY DEFINER` transition functions that are the only way to write them
 6. `0006_extraction_claims.sql` — atomic, token-guarded extraction claims (`extraction_claim`, `extraction_complete`, `extraction_fail`)
 7. `0007_follow_up_cap_validation.sql` — explicit rejection of a third follow-up question inside `interview_append_question`
+8. `0008_matching.sql` — `matching_candidates(hackathon_id)`, the single read path to other participants' confirmed matching profiles (same published hackathon, caller must be a member with a confirmed profile)
 
-Read-only verification scripts for 0005 and 0006 are in [`supabase/verification/`](supabase/verification). Each returns PASS, FAIL or INFO rows.
+Read-only verification scripts for 0005, 0006 and 0008 are in [`supabase/verification/`](supabase/verification). Each returns PASS, FAIL or INFO rows.
 
 No hackathon listings are seeded; administrators add real listings through the admin pages. The first administrator is granted manually with SQL (there is no admin signup or client-side promotion path):
 
@@ -109,8 +111,10 @@ insert into public.admin_roles (user_id) values ('<your-user-id>');
 | `/`, `/hackathons`, `/hackathons/:slug` | Public; published listings are readable signed out |
 | `/login`, `/signup` | Signed-out users only; signed-in users are redirected to the dashboard |
 | `/dashboard`, `/my-hackathons`, `/hackathons/:slug/interview`, `/hackathons/:slug/profile` | Signed-in users only |
+| `/hackathons/:slug/matches`, `/hackathons/:slug/matches/:profileId` | Signed-in members of that hackathon with a confirmed profile (enforced by the server and database) |
 | `/admin/hackathons` and sub-routes | Administrators only (explicit `admin_roles` grant) |
 
+- **Display name:** sign-up asks for a display name, saved to `profiles.display_name`. It is the account's one public identity (shown to teammates on recommendation cards) and can be added or edited on the dashboard. It can't be an email address, and email is never shown to other participants. If the name couldn't be saved at sign-up (for example with email confirmation on), it is applied on the next sign-in from the sign-up details.
 - Authentication uses Supabase Auth (email and password). `src/auth/AuthProvider.tsx` mirrors the session via `onAuthStateChange`; sessions persist in `localStorage`. Admin status is read from `admin_roles`.
 - Route guards are a navigation convenience, not a security boundary. Data access is enforced by Row Level Security.
 - Email confirmation is currently disabled in the Supabase project. If it is re-enabled, sign-up shows a "check your inbox" message instead of signing the user in.
@@ -133,6 +137,14 @@ Each hackathon membership has its own interview and its own profile; data from o
 
 All AI calls and all interview and profile writes go through four server endpoints: `interview/turn`, `interview/extract`, `profile/edit` and `profile/confirm`. See [`api/README.md`](api/README.md) for their requests, responses and safeguards.
 
+## Teammate matching
+
+- **Where:** `/hackathons/:slug/matches` lists recommended teammates for one hackathon, strongest first; each opens a matching profile with the full score breakdown.
+- **Who appears:** only other members of the same published hackathon whose profiles are confirmed, and only after your own profile for that hackathon is confirmed. You never see yourself, drafts, or anyone from another hackathon. A member of several hackathons gets separate results for each. This is enforced by `matching_candidates()` in the database, not by the interface.
+- **What is shown:** the display name (or a neutral "Participant XXXX" label when none is set), roles, skills, project interests, building experience, hackathon goal and teammate preferences. Never emails, account ids, contact details or interview transcripts.
+- **Scoring** (`server/matching/scoring.ts`) is deterministic: skill complementarity 30, shared project interests 20, goal alignment 20, role compatibility 15, experience compatibility 10, teammate preferences 5. A dimension that needs information either profile left empty earns 0 points and is marked "not enough information"; nothing is guessed. Every explanation names only skills, interests, roles and words that appear in the profiles. No AI is called for matching.
+- Connection requests, contact sharing and messaging are not part of this stage.
+
 ## Deployment (Vercel)
 
 1. Import the repository into Vercel (framework preset: Vite; build command `npm run build`; output directory `dist/`).
@@ -142,7 +154,8 @@ All AI calls and all interview and profile writes go through four server endpoin
 ## Testing
 
 - `npm test` runs unit and component tests with no network access.
-- `npm run test:integration` runs live suites against the Supabase project in `.env.local`: authentication, hackathon access rules, and the interview transition functions and extraction claims.
+- `npm run test:integration` runs live suites against the Supabase project in `.env.local`: authentication, hackathon access rules, the interview transition functions and extraction claims, and the matching function's access rules (requires migration 0008).
+- The matching **flow** tests create confirmed profiles, which other members of that hackathon can then see through matching. They run only with `MATCHYO_MATCHING_E2E=1`, preferably against a non-production project; delete their `matchyo-e2e-m*` accounts straight afterwards.
 - Each run creates clearly labelled disposable accounts: `matchyo-e2e-<timestamp>@example.com` for the auth and hackathon suites, and seven `matchyo-e2e-i<n>-<timestamp>@example.com` accounts (i0–i6) for the interview suite.
 - The interview suite joins an existing published, joinable listing with its disposable accounts. It is skipped when no such listing exists, and it never modifies the listing itself.
 - The interview suite includes two real-time waits (31 s for the extraction cooldown, 91 s for claim expiry), so it takes several minutes to run.
@@ -155,8 +168,8 @@ delete from auth.users where email like 'matchyo-e2e-%';
 ## Project structure
 
 ```
-api/              The four Vercel Functions (see api/README.md)
-server/           Server-only helpers: Fireworks adapter, structured schemas, prompts, session, loaders, HTTP, rate limiting (+ tests)
+api/              The five Vercel Functions (see api/README.md)
+server/           Server-only helpers: Fireworks adapter, structured schemas, prompts, session, loaders, HTTP, rate limiting, matching scoring (+ tests)
 public/           Static assets
 src/
   app/            Router and root layout
@@ -164,23 +177,25 @@ src/
   components/     Reusable UI components
   hackathons/     Hackathon data access, pure logic (dates, joinability, forms) and errors
   interviews/     Interview logic (six core questions, state, validators), RPC wrappers, browser API and types
+  matching/       Matching types, browser API, page hook and shared match components
   lib/            Environment access, database types and the Supabase browser client
   pages/          Page-level components (pages/admin for admin screens)
   test/           Test setup and helpers
 supabase/
   migrations/     Version-controlled SQL migrations (applied via the SQL Editor)
-  verification/   Read-only verification scripts for migrations 0005 and 0006
+  verification/   Read-only verification scripts for migrations 0005, 0006 and 0008
 ```
 
 ## Fireworks Nexus vs. Fireworks AI
 
 - **Fireworks Nexus** is part of the *development workflow*: Claude Code uses it as its coding-agent model routing layer. The application never calls it.
-- **Fireworks AI** is the *runtime AI service*. Today Matchyo uses it for profile extraction, always server-side. The interview itself uses six fixed questions and no AI. Embeddings and AI match explanations are planned with matching and are not implemented yet.
+- **Fireworks AI** is the *runtime AI service*. Today Matchyo uses it for profile extraction, always server-side. The interview itself uses six fixed questions and no AI, and matching is deterministic with no AI calls. Embeddings and AI-written match explanations are not implemented.
 
 ## Security notes
 
 - Browser code uses only the Supabase URL and publishable key; data access is enforced by Row Level Security.
 - The Fireworks API key is read only on the server (`server/fireworks.ts`), never in browser code, logs or Git. No service-role key is used.
 - Interview and profile writes go only through `SECURITY DEFINER` database functions with ownership checks (`auth.uid()`), an empty `search_path` and `authenticated`-only execute grants. Clients have no direct write grants on those tables.
-- Transcripts and profile content are readable only by their owner; admins see completion statuses, never content.
-- When matching is built, scores will be computed deterministically. LLMs will only write explanations, grounded in confirmed profile data.
+- Transcripts are readable only by their owner; admins see completion statuses, never content.
+- Profile content is readable directly only by its owner. Other participants see a *confirmed* profile only through `matching_candidates()` (`SECURITY DEFINER`, empty `search_path`, `authenticated`-only), which requires same-hackathon membership and the caller's own confirmed profile, and returns matching fields only.
+- Matching scores and explanations are computed deterministically on the server from confirmed profile data; no LLM is involved.

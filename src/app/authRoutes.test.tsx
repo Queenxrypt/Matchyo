@@ -11,6 +11,12 @@ import { routes } from './router'
  * standing in for Supabase (live Supabase is covered by the integration test).
  */
 
+// The dashboard reads the account display name; serve it from memory here.
+vi.mock('../account/api', () => ({
+  ensureMyDisplayName: vi.fn(async () => 'Ada Lovelace'),
+  saveMyDisplayName: vi.fn(async (_id: string, name: string) => ({ ok: true, displayName: name })),
+}))
+
 const session = {
   user: { id: 'u1', email: 'ada@example.com', created_at: '2026-12-18T00:00:00Z' },
 } as unknown as Session
@@ -49,9 +55,9 @@ function FakeAuthProvider({
         if (result.ok) setStatusState('authenticated')
         return result
       },
-      signUp: async (email, password) => {
+      signUp: async (email, password, displayName) => {
         const result = backend.signUp
-          ? await backend.signUp(email, password)
+          ? await backend.signUp(email, password, displayName)
           : { ok: true as const, needsEmailConfirmation: false }
         if (result.ok && !result.needsEmailConfirmation) setStatusState('authenticated')
         return result
@@ -96,15 +102,17 @@ describe('protected routes', () => {
     expect(router.state.location.pathname).toBe('/dashboard')
   })
 
+  it('shows the display name on the dashboard, never the email or member-since date', async () => {
+    renderApp('/dashboard', 'authenticated')
+    expect(await screen.findByText('Ada Lovelace')).toBeTruthy()
+    expect(screen.queryByText(/ada@example\.com/)).toBeNull()
+    expect(screen.queryByText(/Member since/)).toBeNull()
+  })
+
   it('treats an unconfigured backend as signed out', async () => {
     const router = renderApp('/dashboard', 'unconfigured')
     expect(await screen.findByText(/Supabase isn’t configured/)).toBeTruthy()
     expect(router.state.location.pathname).toBe('/login')
-  })
-
-  it('shows the signed-in account on the dashboard', async () => {
-    renderApp('/dashboard', 'authenticated')
-    expect(await screen.findByText('ada@example.com')).toBeTruthy()
   })
 })
 
@@ -155,6 +163,7 @@ describe('sign-up', () => {
   it('checks the password rules and confirmation', async () => {
     const signUp = vi.fn()
     renderApp('/signup', 'unauthenticated', { signUp })
+    fill('Display name', 'Ada')
     fill('Email', 'ada@example.com')
     fill('Password', 'short')
     fill('Confirm password', 'different')
@@ -164,16 +173,31 @@ describe('sign-up', () => {
     expect(signUp).not.toHaveBeenCalled()
   })
 
-  it('signs the new user in and redirects to the dashboard', async () => {
+  it('requires a display name, and refuses an email address as one', async () => {
+    const signUp = vi.fn()
+    renderApp('/signup', 'unauthenticated', { signUp })
+    fill('Email', 'ada@example.com')
+    fill('Password', 'correct horse')
+    fill('Confirm password', 'correct horse')
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Enter a display name.')).toBeTruthy()
+    fill('Display name', 'ada@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByText('Use a name, not an email address.')).toBeTruthy()
+    expect(signUp).not.toHaveBeenCalled()
+  })
+
+  it('signs the new user in with their display name and redirects to the dashboard', async () => {
     const signUp = vi.fn(async () => ({ ok: true as const, needsEmailConfirmation: false }))
     const router = renderApp('/signup', 'unauthenticated', { signUp })
+    fill('Display name', 'Ada Lovelace')
     fill('Email', ' ada@example.com ')
     fill('Password', 'correct horse')
     fill('Confirm password', 'correct horse')
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await screen.findByRole('heading', { name: 'You’re signed in.' })
     // Email inputs strip surrounding whitespace; AuthProvider trims again as a safeguard.
-    expect(signUp).toHaveBeenCalledWith('ada@example.com', 'correct horse')
+    expect(signUp).toHaveBeenCalledWith('ada@example.com', 'correct horse', 'Ada Lovelace')
     expect(router.state.location.pathname).toBe('/dashboard')
   })
 
@@ -181,6 +205,7 @@ describe('sign-up', () => {
     renderApp('/signup', 'unauthenticated', {
       signUp: async () => ({ ok: true, needsEmailConfirmation: true }),
     })
+    fill('Display name', 'Ada')
     fill('Email', 'ada@example.com')
     fill('Password', 'correct horse')
     fill('Confirm password', 'correct horse')
@@ -192,6 +217,7 @@ describe('sign-up', () => {
     renderApp('/signup', 'unauthenticated', {
       signUp: async () => ({ ok: false, message: 'An account with this email already exists.' }),
     })
+    fill('Display name', 'Ada')
     fill('Email', 'ada@example.com')
     fill('Password', 'correct horse')
     fill('Confirm password', 'correct horse')

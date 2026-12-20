@@ -193,7 +193,7 @@ export function ProfileReviewPage() {
       <p className="mt-5 max-w-2xl leading-relaxed text-warm-white/80">
         This profile is specific to this hackathon.{' '}
         {confirmed
-          ? 'It’s confirmed and ready to be used for teammate matching once matching opens.'
+          ? 'It’s confirmed and used for teammate matching in this hackathon.'
           : 'Confirm it when it looks right — a confirmed profile is required before you can be matched with teammates.'}
       </p>
 
@@ -207,6 +207,11 @@ export function ProfileReviewPage() {
         >
           {confirmed ? 'Confirmed' : 'Draft'}
         </span>
+        {confirmed && slug && (
+          <ButtonRouteLink to={`/hackathons/${slug}/matches`} variant="primary" size="sm">
+            Find teammates
+          </ButtonRouteLink>
+        )}
         {extractionFailed && (
           <span className="rounded-full border border-warm-white/15 bg-warm-white/5 px-2.5 py-0.5 text-xs text-grey">
             Entered by you

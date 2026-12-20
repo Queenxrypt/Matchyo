@@ -42,6 +42,7 @@ describe('validateLogin', () => {
 describe('validateSignup', () => {
   it('requires matching passwords', () => {
     const errors = validateSignup({
+      displayName: 'Ada',
       email: 'ada@example.com',
       password: 'correct horse',
       confirmPassword: 'correct hose',
@@ -49,8 +50,17 @@ describe('validateSignup', () => {
     expect(errors).toEqual({ confirmPassword: 'Passwords do not match.' })
   })
 
+  it('requires a display name that is not an email address', () => {
+    const base = { email: 'ada@example.com', password: 'correct horse', confirmPassword: 'correct horse' }
+    expect(validateSignup({ ...base, displayName: '  ' })).toEqual({ displayName: 'Enter a display name.' })
+    expect(validateSignup({ ...base, displayName: 'ada@example.com' })).toEqual({
+      displayName: 'Use a name, not an email address.',
+    })
+  })
+
   it('passes valid input', () => {
     const errors = validateSignup({
+      displayName: 'Ada Lovelace',
       email: 'ada@example.com',
       password: 'correct horse',
       confirmPassword: 'correct horse',

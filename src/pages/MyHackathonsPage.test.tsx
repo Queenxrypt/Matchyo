@@ -126,7 +126,8 @@ describe('MyHackathonsPage', () => {
     }
     mockList.mockResolvedValue([confirmed])
     renderWithAuth(<MyHackathonsPage />)
-    const view = await screen.findByRole('link', { name: 'View profile' })
-    expect(view.getAttribute('href')).toBe('/hackathons/test-hackathon/profile')
+    // A confirmed profile makes the participant eligible: the next step is matching.
+    const find = await screen.findByRole('link', { name: 'Find teammates' })
+    expect(find.getAttribute('href')).toBe('/hackathons/test-hackathon/matches')
   })
 })

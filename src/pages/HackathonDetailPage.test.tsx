@@ -228,6 +228,35 @@ describe('HackathonDetailPage', () => {
     expect(screen.getByText(/Confirm your profile to become eligible/)).toBeTruthy()
   })
 
+  it('offers teammate matching once the member’s profile is confirmed', async () => {
+    mockMembership.mockResolvedValue(membership)
+    mockInterviewState.mockResolvedValue({
+      interview: null,
+      profile: {
+        id: 'p1',
+        membership_id: 'm1',
+        interview_id: 'i1',
+        status: 'confirmed',
+        skills: ['TypeScript'],
+        project_interests: [],
+        experience_summary: '',
+        preferred_roles: [],
+        hackathon_goal: '',
+        teammate_preferences: '',
+        extracted_at: '2026-12-18T12:30:00Z',
+        edited_at: null,
+        confirmed_at: '2026-12-18T13:00:00Z',
+        updated_at: '2026-12-18T13:00:00Z',
+      },
+    })
+    renderAtSlug()
+    const find = await screen.findByRole('link', { name: 'Find teammates' })
+    expect(find.getAttribute('href')).toBe('/hackathons/test-hackathon/matches')
+    expect(screen.getByRole('link', { name: 'View your profile' }).getAttribute('href')).toBe(
+      '/hackathons/test-hackathon/profile',
+    )
+  })
+
   it('explains when joining is unavailable', async () => {
     mockGet.mockResolvedValue({ ...hackathon, registration_deadline: '2026-12-01T00:00:00Z' })
     renderAtSlug()

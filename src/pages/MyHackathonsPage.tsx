@@ -10,11 +10,11 @@ import { hackathonErrorMessage } from '../hackathons/errors'
 import { formatDateTime } from '../hackathons/logic'
 import type { MyHackathon } from '../hackathons/types'
 
-/** The next step for this membership: interview, profile review, or viewing a confirmed profile. */
+/** The next step for this membership: interview, profile review, or teammate matching once confirmed. */
 function nextStepCta(item: MyHackathon): { to: string; label: string; primary: boolean } {
   const slug = item.hackathon.slug
   if (item.profile?.status === 'confirmed') {
-    return { to: `/hackathons/${slug}/profile`, label: 'View profile', primary: false }
+    return { to: `/hackathons/${slug}/matches`, label: 'Find teammates', primary: true }
   }
   if (item.interview?.status === 'completed') {
     return { to: `/hackathons/${slug}/profile`, label: 'Review your profile', primary: true }

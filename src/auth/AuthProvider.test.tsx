@@ -15,11 +15,18 @@ const fake = vi.hoisted(() => ({
   signInWithPassword: (() => Promise.resolve({ data: {}, error: null })) as (
     args: unknown,
   ) => Promise<{ data: unknown; error: unknown }>,
-  signUp: (() => Promise.resolve({ data: { session: null }, error: null })) as (
+  signUp: (() => Promise.resolve({ data: { session: null, user: null }, error: null })) as (
     args: unknown,
-  ) => Promise<{ data: { session: unknown }; error: unknown }>,
+  ) => Promise<{ data: { session: unknown; user?: unknown }; error: unknown }>,
   signOut: (() => Promise.resolve({ error: null })) as (args: unknown) => Promise<{ error: unknown }>,
 }))
+
+// The account API is tested on its own; here we check when AuthProvider calls it.
+vi.mock('../account/api', () => ({
+  ensureMyDisplayName: vi.fn(async () => null),
+  saveMyDisplayName: vi.fn(async (_id: string, name: string) => ({ ok: true, displayName: name })),
+}))
+import { ensureMyDisplayName, saveMyDisplayName } from '../account/api'
 
 vi.mock('../lib/supabase', () => ({
   isSupabaseConfigured: () => fake.configured,
@@ -59,6 +66,8 @@ function emit(event: AuthChangeEvent, next: Session | null) {
 }
 
 beforeEach(() => {
+  vi.mocked(ensureMyDisplayName).mockClear()
+  vi.mocked(saveMyDisplayName).mockClear()
   fake.configured = true
   fake.listener = null
   fake.adminRows = []
@@ -143,17 +152,63 @@ describe('AuthProvider', () => {
   it('reports whether sign-up needs email confirmation', async () => {
     render(<AuthProvider><Probe /></AuthProvider>)
 
-    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session }, error: null })
-    await expect(latest.signUp('ada@example.com', 'password1')).resolves.toEqual({
+    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session, user: session.user }, error: null })
+    await expect(latest.signUp('ada@example.com', 'password1', 'Ada')).resolves.toEqual({
       ok: true,
       needsEmailConfirmation: false,
     })
 
-    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session: null }, error: null })
-    await expect(latest.signUp('ada@example.com', 'password1')).resolves.toEqual({
+    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session: null, user: null }, error: null })
+    await expect(latest.signUp('ada@example.com', 'password1', 'Ada')).resolves.toEqual({
       ok: true,
       needsEmailConfirmation: true,
     })
+  })
+
+  it('sends the normalised display name with sign-up and saves it when a session is returned', async () => {
+    const signUp = vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session, user: session.user }, error: null })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await latest.signUp(' ada@example.com ', 'password1', '  Ada   Lovelace ')
+    expect(signUp).toHaveBeenCalledWith({
+      email: 'ada@example.com',
+      password: 'password1',
+      options: { data: { display_name: 'Ada Lovelace' } },
+    })
+    expect(saveMyDisplayName).toHaveBeenCalledWith('u1', 'Ada Lovelace')
+  })
+
+  it('does not save the name when there is no session yet (email confirmation); the safety net applies it later', async () => {
+    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session: null, user: null }, error: null })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await latest.signUp('ada@example.com', 'password1', 'Ada')
+    expect(saveMyDisplayName).not.toHaveBeenCalled()
+  })
+
+  it('still succeeds when saving the name at sign-up fails', async () => {
+    vi.mocked(saveMyDisplayName).mockResolvedValueOnce({ ok: false, message: 'nope' })
+    vi.spyOn(fake, 'signUp').mockResolvedValueOnce({ data: { session, user: session.user }, error: null })
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await expect(latest.signUp('ada@example.com', 'password1', 'Ada')).resolves.toEqual({
+      ok: true,
+      needsEmailConfirmation: false,
+    })
+  })
+
+  it('runs the display-name safety net on sign-in when the account chose a name at sign-up', async () => {
+    const withName = { user: { id: 'u2', user_metadata: { display_name: 'Grace' } } } as unknown as Session
+    render(<AuthProvider><Probe /></AuthProvider>)
+    emit('SIGNED_IN', withName)
+    await waitFor(() =>
+      expect(ensureMyDisplayName).toHaveBeenCalledWith({ id: 'u2', user_metadata: { display_name: 'Grace' } }),
+    )
+  })
+
+  it('skips the safety net for accounts without a sign-up name, or with an email as the name', async () => {
+    render(<AuthProvider><Probe /></AuthProvider>)
+    emit('INITIAL_SESSION', session) // no metadata
+    emit('SIGNED_IN', { user: { id: 'u3', user_metadata: { display_name: 'x@y.co' } } } as unknown as Session)
+    await waitFor(() => expect(latest.isAdmin).toBe(false))
+    expect(ensureMyDisplayName).not.toHaveBeenCalled()
   })
 
   it('signs out of this browser only', async () => {

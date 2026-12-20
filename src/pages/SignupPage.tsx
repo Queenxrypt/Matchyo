@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { DISPLAY_NAME_MAX_LENGTH } from '../account/displayName'
 import { useAuth } from '../auth/AuthContext'
 import {
   hasErrors,
@@ -18,6 +19,7 @@ export function SignupPage() {
   const { status, signUp } = useAuth()
   const location = useLocation()
   const [values, setValues] = useState<SignupFields>({
+    displayName: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -44,7 +46,7 @@ export function SignupPage() {
     if (hasErrors(nextErrors)) return
 
     setSubmitting(true)
-    const result = await signUp(values.email, values.password)
+    const result = await signUp(values.email, values.password, values.displayName)
     if (!result.ok) {
       setFormError(result.message)
       setSubmitting(false)
@@ -89,6 +91,17 @@ export function SignupPage() {
           )}
           {formError && <FormAlert>{formError}</FormAlert>}
 
+          <TextField
+            label="Display name"
+            name="displayName"
+            autoComplete="nickname"
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            hint="Shown to other participants. You can change it later."
+            value={values.displayName}
+            onChange={(event) => update('displayName', event.target.value)}
+            error={errors.displayName}
+            disabled={submitting}
+          />
           <TextField
             label="Email"
             type="email"

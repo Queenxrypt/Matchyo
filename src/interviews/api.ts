@@ -26,8 +26,9 @@ async function accessToken(): Promise<string | null> {
   return data.session?.access_token ?? null
 }
 
-async function callApi<T>(
-  path: 'interview/turn' | 'interview/extract' | 'profile/edit' | 'profile/confirm',
+/** POSTs to a Matchyo server endpoint with the session token. Shared with the matching API. */
+export async function callApi<T>(
+  path: 'interview/turn' | 'interview/extract' | 'profile/edit' | 'profile/confirm' | 'matching/list',
   body: Record<string, unknown>,
 ): Promise<ApiResult<T>> {
   // Never throws: every failure path (missing session, network error,

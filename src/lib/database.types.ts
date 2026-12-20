@@ -135,6 +135,19 @@ export type ParticipantProfileStatusRow = {
   profile_confirmed_at: string | null
 }
 
+/** Row returned by matching_candidates() (migration 0008): matching fields only, no account data. */
+export type MatchingCandidateRow = {
+  profile_id: string
+  display_name: string | null
+  skills: string[]
+  project_interests: string[]
+  experience_summary: string
+  preferred_roles: string[]
+  hackathon_goal: string
+  teammate_preferences: string
+  confirmed_at: string | null
+}
+
 /** Row returned by extraction_claim() (migration 0006). */
 export type ExtractionClaimRow = {
   claim_status: string
@@ -306,6 +319,10 @@ export type Database = {
       participant_profile_status: {
         Args: { p_hackathon_id: string | null }
         Returns: ParticipantProfileStatusRow[]
+      }
+      matching_candidates: {
+        Args: { p_hackathon_id: string }
+        Returns: MatchingCandidateRow[]
       }
     }
     Enums: { [_ in never]: never }
