@@ -30,10 +30,12 @@ async function callApi<T>(
   path: 'interview/turn' | 'interview/extract' | 'profile/edit' | 'profile/confirm',
   body: Record<string, unknown>,
 ): Promise<ApiResult<T>> {
-  const token = await accessToken()
-  if (!token) return { ok: false, status: 401, message: NOT_SIGNED_IN }
-
+  // Never throws: every failure path (missing session, network error,
+  // unreadable response) returns a result so callers can always show it.
   try {
+    const token = await accessToken()
+    if (!token) return { ok: false, status: 401, message: NOT_SIGNED_IN }
+
     const response = await fetch(`/api/${path}`, {
       method: 'POST',
       headers: {

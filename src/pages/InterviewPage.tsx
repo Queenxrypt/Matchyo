@@ -9,6 +9,8 @@ import { interviewTurn } from '../interviews/api'
 import { normalizeAnswer, validateAnswer } from '../interviews/logic'
 import type { TurnResponse } from '../interviews/types'
 
+const UNEXPECTED = 'Something went wrong. Please try again.'
+
 /**
  * The event-specific AI interview: one question at a time, progress through
  * the six core questions, automatic save-and-resume, and explicit states for
@@ -30,23 +32,30 @@ export function InterviewPage() {
   const runTurn = useCallback(
     async (payload: { questionMessageId: string | null; answerText: string | null }) => {
       if (!slugRef.current) return
-      const result = await interviewTurn(
-        slugRef.current,
-        payload.questionMessageId,
-        payload.answerText,
-      )
-      if (!result.ok) {
+      try {
+        const result = await interviewTurn(
+          slugRef.current,
+          payload.questionMessageId,
+          payload.answerText,
+        )
+        if (!result.ok) {
+          setPhase('error')
+          setMessage(result.message)
+          return
+        }
+        if (result.data.status === 'completed') {
+          // The interview is done: move on to profile generation and review.
+          navigate(`/hackathons/${slugRef.current}/profile`)
+          return
+        }
+        setTurn(result.data)
+        setPhase('ready')
+      } catch {
+        // An unexpected client-side failure must never leave the page stuck:
+        // land on the error screen so Try again works.
         setPhase('error')
-        setMessage(result.message)
-        return
+        setMessage(UNEXPECTED)
       }
-      if (result.data.status === 'completed') {
-        // The interview is done: move on to profile generation and review.
-        navigate(`/hackathons/${slugRef.current}/profile`)
-        return
-      }
-      setTurn(result.data)
-      setPhase('ready')
     },
     [navigate],
   )
@@ -76,15 +85,22 @@ export function InterviewPage() {
     // answer box is cleared optimistically and refilled if the turn failed.
     const submitted = answer
     setAnswer('')
-    await runTurn({ questionMessageId: pending.id, answerText: normalizeAnswer(submitted) })
-    setBusy(null)
+    try {
+      await runTurn({ questionMessageId: pending.id, answerText: normalizeAnswer(submitted) })
+    } finally {
+      // Always reset: a stuck busy flag would dead-end every later action.
+      setBusy(null)
+    }
   }
 
   async function handleRetry() {
     if (busy) return
     setBusy('retry')
-    await runTurn({ questionMessageId: null, answerText: null })
-    setBusy(null)
+    try {
+      await runTurn({ questionMessageId: null, answerText: null })
+    } finally {
+      setBusy(null)
+    }
   }
 
   if (phase === 'loading') return <LoadingScreen label="Loading your interview" />
@@ -104,8 +120,13 @@ export function InterviewPage() {
                 Back to the hackathon
               </ButtonRouteLink>
             )}
-            <Button variant="outline" size="sm" onClick={() => void handleRetry()}>
-              Try again
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleRetry()}
+              disabled={busy !== null}
+            >
+              {busy === 'retry' ? 'Retrying…' : 'Try again'}
             </Button>
           </div>
         </div>

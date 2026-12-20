@@ -151,6 +151,19 @@ describe('endpoint calls', () => {
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('returns a result instead of throwing when the session lookup fails', async () => {
+    // A throwing callApi would strand busy flags in the pages; it must
+    // resolve with a safe error no matter what fails.
+    fake.auth.getSession.mockRejectedValue(new TypeError('fetch failed'))
+    const result = await interviewTurn('demo-athon', null, null)
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.status).toBe(0)
+      expect(result.message).toMatch(/Couldn’t reach the server/)
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('profile endpoint response shape', () => {

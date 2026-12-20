@@ -231,4 +231,18 @@ describe('ProfileReviewPage', () => {
     await waitFor(() => expect(mockExtract).toHaveBeenCalledTimes(2))
     expect(await screen.findByDisplayValue('TypeScript')).toBeTruthy()
   })
+
+  it('shows the error screen instead of spinning forever when the state load fails', async () => {
+    // Regression for the stuck-loading defect: a thrown state load must land
+    // on the error screen, where Try again works.
+    mockLoadState.mockRejectedValueOnce(new TypeError('fetch failed'))
+    mockLoadState.mockResolvedValue(stateOk(interview, null))
+    mockExtract.mockResolvedValue({ ok: true, data: { profile: profile(), extractionFailed: false, aiAvailable: true } })
+    renderAtSlug()
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect((retry as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(retry)
+    expect(await screen.findByDisplayValue('TypeScript')).toBeTruthy()
+  })
 })

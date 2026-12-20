@@ -148,6 +148,22 @@ describe('InterviewPage', () => {
     await waitFor(() => expect(mockTurn).toHaveBeenCalledTimes(2))
   })
 
+  it('recovers when a request fails unexpectedly and Try again is clicked', async () => {
+    // Regression for the production symptom: an unexpected failure stranded
+    // the busy flag, so the error screen's Try again did nothing.
+    mockTurn.mockRejectedValueOnce(new TypeError('fetch failed'))
+    mockTurn.mockResolvedValue({ ok: true, data: turnResponse })
+    renderAtSlug()
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect((retry as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(retry)
+    expect(
+      await screen.findByText('What do you do, and what are your strongest skills?'),
+    ).toBeTruthy()
+    expect(mockTurn).toHaveBeenCalledTimes(2)
+  })
+
   it('explains when AI follow-ups are unavailable', async () => {
     mockTurn.mockResolvedValue({
       ok: true,

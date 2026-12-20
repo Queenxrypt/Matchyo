@@ -1,5 +1,5 @@
 ﻿import { defineConfig, mergeConfig } from 'vitest/config'
-import viteConfig from './vite.config.ts'
+import viteConfig from './vite.config.mts'
 
 /**
  * Runs auth tests against the real Supabase project configured in .env.local.

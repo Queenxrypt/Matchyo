@@ -17,6 +17,8 @@ import {
 import type { ParticipantProfile, ProfileFields } from '../interviews/types'
 import type { ProfileFieldErrors } from '../interviews/logic'
 
+const UNEXPECTED = 'Something went wrong. Please try again.'
+
 /**
  * Profile review: generates (via the server's Fireworks extraction), lets the
  * participant correct every section, and requires explicit confirmation
@@ -57,26 +59,35 @@ export function ProfileReviewPage() {
     if (!slug) return
     let cancelled = false
     void (async () => {
-      const state = await loadMyInterviewState(slug)
-      if (cancelled) return
-      if (!state.ok) {
-        setPhase('error')
-        setMessage(state.message)
-        return
+      try {
+        const state = await loadMyInterviewState(slug)
+        if (cancelled) return
+        if (!state.ok) {
+          setPhase('error')
+          setMessage(state.message)
+          return
+        }
+        if (!state.state.interview || state.state.interview.status !== 'completed') {
+          setPhase('error')
+          setMessage('Finish your interview first — your profile is generated from your answers.')
+          return
+        }
+        if (state.state.profile) {
+          setProfile(state.state.profile)
+          setValues(profileFieldsOf(state.state.profile))
+          setEditing(state.state.profile.status !== 'confirmed')
+          setPhase('ready')
+          return
+        }
+        await generate()
+      } catch {
+        // A failed state load must land on the error screen (with Try again),
+        // never leave the page spinning forever.
+        if (!cancelled) {
+          setPhase('error')
+          setMessage(UNEXPECTED)
+        }
       }
-      if (!state.state.interview || state.state.interview.status !== 'completed') {
-        setPhase('error')
-        setMessage('Finish your interview first — your profile is generated from your answers.')
-        return
-      }
-      if (state.state.profile) {
-        setProfile(state.state.profile)
-        setValues(profileFieldsOf(state.state.profile))
-        setEditing(state.state.profile.status !== 'confirmed')
-        setPhase('ready')
-        return
-      }
-      await generate()
     })()
     return () => {
       cancelled = true
@@ -89,38 +100,48 @@ export function ProfileReviewPage() {
     setErrors(fieldErrors)
     if (hasProfileErrors(fieldErrors)) return
     setBusy('save')
-    const result = await saveProfileEdit(slug, normalizeProfileFields(values))
-    setBusy(null)
-    if (!result.ok) {
-      setMessage(result.message)
-      return
+    try {
+      const result = await saveProfileEdit(slug, normalizeProfileFields(values))
+      if (!result.ok) {
+        setMessage(result.message)
+        return
+      }
+      setMessage('')
+      setProfile(result.data)
+      setValues(profileFieldsOf(result.data))
+    } catch {
+      setMessage(UNEXPECTED)
+    } finally {
+      setBusy(null)
     }
-    setMessage('')
-    setProfile(result.data)
-    setValues(profileFieldsOf(result.data))
   }
 
   async function handleConfirm() {
     if (!slug || busy) return
     setBusy('confirm')
-    const result = await confirmMyProfile(slug)
-    setBusy(null)
-    if (!result.ok) {
-      setMessage(result.message)
-      // 409 "already confirmed": refresh to the confirmed view.
-      if (result.status === 409 && profile?.status !== 'confirmed') {
-        const refreshed = await loadMyInterviewState(slug)
-        if (refreshed.ok && refreshed.state.profile) {
-          setProfile(refreshed.state.profile)
-          setEditing(false)
-          setMessage('')
+    try {
+      const result = await confirmMyProfile(slug)
+      if (!result.ok) {
+        setMessage(result.message)
+        // 409 "already confirmed": refresh to the confirmed view.
+        if (result.status === 409 && profile?.status !== 'confirmed') {
+          const refreshed = await loadMyInterviewState(slug)
+          if (refreshed.ok && refreshed.state.profile) {
+            setProfile(refreshed.state.profile)
+            setEditing(false)
+            setMessage('')
+          }
         }
+        return
       }
-      return
+      setMessage('')
+      setProfile(result.data)
+      setEditing(false)
+    } catch {
+      setMessage(UNEXPECTED)
+    } finally {
+      setBusy(null)
     }
-    setMessage('')
-    setProfile(result.data)
-    setEditing(false)
   }
 
   if (phase === 'loading' || phase === 'generating')
