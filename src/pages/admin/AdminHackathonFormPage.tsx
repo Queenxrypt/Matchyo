@@ -140,7 +140,7 @@ export function AdminHackathonFormPage({ mode }: { mode: 'new' | 'edit' }) {
       </h1>
       <p className="mt-5 max-w-2xl leading-relaxed text-warm-white/80">
         {mode === 'new'
-          ? 'New listings start as drafts and appear publicly only after you publish them. Leave anything unconfirmed blank — blank fields are shown as unavailable, never invented.'
+          ? 'New listings start as drafts and appear publicly only after you publish them. Leave anything unconfirmed blank: blank fields are shown as unavailable, never invented.'
           : 'Changes apply immediately to the live listing. Unpublishing keeps memberships intact.'}
       </p>
 

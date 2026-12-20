@@ -130,7 +130,7 @@ function AccountCard() {
       </h2>
       {body}
       <div className="mt-8">
-        <SignOutButton variant="outline" />
+        <SignOutButton variant="outline" size="sm" />
       </div>
     </section>
   )

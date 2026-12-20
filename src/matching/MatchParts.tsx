@@ -40,7 +40,7 @@ export function TagList({ label, items, emptyText = 'Not provided' }: { label: s
           {items.map((item) => (
             <li
               key={item}
-              className="rounded-full border border-warm-white/15 bg-warm-white/5 px-2.5 py-1 text-sm text-warm-white/90"
+              className="inline-flex items-center rounded-full border border-burgundy/80 bg-burgundy/20 px-2.5 py-1 text-sm text-warm-white/85"
             >
               {item}
             </li>

@@ -21,7 +21,7 @@ import type { Hackathon, HackathonMembership } from '../hackathons/types'
 
 function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-burgundy/80 bg-burgundy/20 px-3 py-1 text-sm text-warm-white/85">
+    <span className="inline-flex items-center rounded-full border border-burgundy/80 bg-burgundy/20 px-2.5 py-1 text-sm text-warm-white/85">
       {children}
     </span>
   )
@@ -215,25 +215,33 @@ export function HackathonDetailPage() {
 
   if (phase === 'error')
     return (
-      <Container className="py-24">
-        <FormAlert>{message}</FormAlert>
-        <div className="mt-4">
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            Try again
-          </Button>
+      <Container className="py-14 sm:py-20">
+        <p className="text-sm font-semibold tracking-widest text-orange uppercase">Hackathon</p>
+        <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] text-warm-white sm:text-5xl">
+          Couldn’t load this hackathon
+        </h1>
+        <div className="mt-8 max-w-xl">
+          <FormAlert>{message}</FormAlert>
+          <div className="mt-4">
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              Try again
+            </Button>
+          </div>
         </div>
       </Container>
     )
 
   if (phase === 'missing' || !hackathon)
     return (
-      <Container className="py-24">
+      <Container className="py-14 sm:py-20">
         <p className="text-sm font-semibold uppercase tracking-widest text-orange">404</p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Hackathon not found</h1>
+        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] text-warm-white sm:text-5xl">
+          Hackathon not found
+        </h1>
         <p className="mt-4 max-w-md text-warm-white/70">
           This hackathon doesn’t exist or isn’t listed.
         </p>
-        <ButtonRouteLink to="/hackathons" className="mt-8" variant="primary">
+        <ButtonRouteLink to="/hackathons" variant="primary" className="mt-8">
           Browse hackathons
         </ButtonRouteLink>
       </Container>

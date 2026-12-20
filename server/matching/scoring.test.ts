@@ -207,7 +207,7 @@ describe('missing-information explanations', () => {
     expect(result.available).toBe(true)
     expect(result.score).toBe(0)
     expect(result.explanation).toBe(
-      'Their building experience doesn’t mention anything from your goal or project interests — no relevant overlap was found.',
+      'Their building experience doesn’t mention anything from your goal or project interests, so no relevant overlap was found.',
     )
     expect(result.explanation).not.toMatch(/couldn’t be assessed/)
     expect(result.explanation).not.toBe('Their experience doesn’t mention your goal or interests.')

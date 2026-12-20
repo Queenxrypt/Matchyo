@@ -13,8 +13,9 @@ const base =
   'inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60'
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-orange text-ink hover:bg-coral',
-  outline: 'border border-warm-white/35 text-warm-white hover:border-warm-white/70',
+  primary: 'bg-orange text-ink hover:bg-coral active:bg-coral/85',
+  outline:
+    'border border-warm-white/35 text-warm-white hover:border-warm-white/70 active:border-warm-white active:bg-warm-white/5',
 }
 
 const sizes: Record<ButtonSize, string> = {

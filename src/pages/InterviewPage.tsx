@@ -181,7 +181,7 @@ export function InterviewPage() {
       </h1>
       <p className="mt-5 max-w-2xl leading-relaxed text-warm-white/80">
         Answer six short questions about yourself for this hackathon. Your progress is saved
-        automatically — you can leave and pick up where you left off any time.
+        automatically, so you can leave and pick up where you left off any time.
       </p>
 
       {/* Progress through the six core questions */}
@@ -200,7 +200,7 @@ export function InterviewPage() {
           className="mt-2 h-2 overflow-hidden rounded-full border border-warm-white/10 bg-ink"
         >
           <div
-            className="h-full rounded-full bg-orange transition-all"
+            className="h-full rounded-full bg-orange transition-[width] motion-reduce:transition-none"
             style={{ width: `${Math.round((answeredCores / totalCores) * 100)}%` }}
           />
         </div>

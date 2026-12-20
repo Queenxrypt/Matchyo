@@ -296,7 +296,7 @@ export function scoreExperience(viewer: MatchingFields, candidate: MatchingField
       score: 0,
       available: true,
       explanation:
-        'Their building experience doesn’t mention anything from your goal or project interests — no relevant overlap was found.',
+        'Their building experience doesn’t mention anything from your goal or project interests, so no relevant overlap was found.',
       positive: false,
     }
   }

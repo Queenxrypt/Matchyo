@@ -96,7 +96,7 @@ export function MatchesPage() {
         ) : (
           'People in this hackathon whose confirmed profiles fit yours, strongest first.'
         )}{' '}
-        Scores are calculated from both profiles — skills, interests, goals, roles, experience and
+        Scores are calculated from both profiles: skills, interests, goals, roles, experience and
         teammate preferences.
       </p>
 

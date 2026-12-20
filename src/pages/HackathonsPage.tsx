@@ -70,9 +70,14 @@ export function HackathonsPage() {
         </div>
       )}
       {phase === 'ready' && hackathons.length === 0 && (
-        <p className="mt-10 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-8 text-warm-white/70">
-          No hackathons are listed yet. Check back soon.
-        </p>
+        <div className="mt-10 max-w-xl rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-8">
+          <p className="text-warm-white/80">No hackathons are listed yet. Check back soon.</p>
+          {status !== 'authenticated' && (
+            <ButtonRouteLink to="/signup" variant="primary" size="sm" className="mt-5">
+              Create an account
+            </ButtonRouteLink>
+          )}
+        </div>
       )}
       {phase === 'ready' && hackathons.length > 0 && (
         <ul className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">

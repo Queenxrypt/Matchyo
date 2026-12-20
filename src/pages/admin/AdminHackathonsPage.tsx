@@ -72,9 +72,12 @@ export function AdminHackathonsPage() {
         </div>
       )}
       {phase === 'ready' && hackathons.length === 0 && (
-        <p className="mt-10 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-8 text-warm-white/70">
-          No hackathons yet. Create the first one.
-        </p>
+        <div className="mt-10 max-w-xl rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-8">
+          <p className="text-warm-white/80">No hackathons yet. Create the first one.</p>
+          <ButtonRouteLink to="/admin/hackathons/new" variant="primary" size="sm" className="mt-5">
+            New hackathon
+          </ButtonRouteLink>
+        </div>
       )}
       {rowError && (
         <div className="mt-6 max-w-xl">

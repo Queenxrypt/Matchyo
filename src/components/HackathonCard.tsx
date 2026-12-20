@@ -42,7 +42,7 @@ export function HackathonCard({ hackathon, joined = false, className = '' }: Hac
   return (
     <Link
       to={`/hackathons/${hackathon.slug}`}
-      className={`group flex flex-col gap-4 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-6 transition-colors hover:border-orange/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange ${className}`}
+      className={`group flex flex-col gap-4 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-6 transition-colors hover:border-orange/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>

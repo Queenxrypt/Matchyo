@@ -1,4 +1,5 @@
-import { Link, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ButtonRouteLink } from '../components/Button'
 import { Container } from '../components/Container'
@@ -6,6 +7,32 @@ import { SignOutButton } from '../components/SignOutButton'
 import { Wordmark } from '../components/Wordmark'
 
 const currentYear = new Date().getFullYear()
+
+/** Nav link with a clear active-page indicator and smooth colour feedback. */
+function MainNavLink({
+  to,
+  children,
+  className = '',
+}: {
+  to: string
+  children: string
+  className?: string
+}) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `rounded-sm transition-colors hover:text-orange ${className} ${
+          isActive
+            ? 'text-warm-white underline decoration-orange underline-offset-[6px]'
+            : 'text-warm-white/85'
+        }`
+      }
+    >
+      {children}
+    </NavLink>
+  )
+}
 
 function HeaderActions() {
   const { status } = useAuth()
@@ -26,12 +53,118 @@ function HeaderActions() {
 
   return (
     <div className="flex items-center gap-2 sm:gap-3">
-      <ButtonRouteLink to="/login" variant="outline" size="sm" className="hidden sm:inline-flex">
-        Log in
-      </ButtonRouteLink>
+      {/* Wrapped so the button's own inline-flex never overrides the breakpoint hide. */}
+      <span className="hidden sm:inline-flex">
+        <ButtonRouteLink to="/login" variant="outline" size="sm">
+          Log in
+        </ButtonRouteLink>
+      </span>
       <ButtonRouteLink to="/signup" variant="primary" size="sm">
         Get started
       </ButtonRouteLink>
+    </div>
+  )
+}
+
+/**
+ * Compact disclosure menu for phones: the header keeps its fixed height on
+ * every breakpoint, and the panel overlays content instead of pushing it, so
+ * hero layouts that tuck under the header are unaffected. Nothing depends on
+ * hover; it opens on click or keyboard and closes on navigation or Escape.
+ */
+function MobileMenu() {
+  const { status, isAdmin } = useAuth()
+  const signedIn = status === 'authenticated'
+  const location = useLocation()
+  // The menu is open only for the location it was opened on, so any
+  // navigation (a link in the panel, the logo, back/forward) closes it
+  // without needing an effect.
+  const [openAt, setOpenAt] = useState<string | null>(null)
+  const open = openAt === location.key
+  const setOpen = (value: boolean) => setOpenAt(value ? location.key : null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenAt(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  return (
+    <div className="relative md:hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="mobile-nav"
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-2 rounded-full border border-warm-white/35 px-4 py-1.5 text-sm font-semibold text-warm-white transition-colors hover:border-warm-white/70 active:border-warm-white active:bg-warm-white/5"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-4">
+          {open ? (
+            <path d="M5 5l14 14M19 5L5 19" />
+          ) : (
+            <>
+              <path d="M4 7h16" />
+              <path d="M4 12h16" />
+              <path d="M4 17h16" />
+            </>
+          )}
+        </svg>
+        {open ? 'Close' : 'Menu'}
+      </button>
+      {open && (
+        <nav
+          id="mobile-nav"
+          aria-label="Main"
+          className="absolute top-full right-0 mt-2 w-64 rounded-2xl border border-burgundy/70 bg-ink p-3 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9)]"
+        >
+          <ul className="space-y-1 text-sm">
+            <li>
+              <MainNavLink to="/hackathons" className="block py-1">
+                Hackathons
+              </MainNavLink>
+            </li>
+            <li>
+              <a
+                href="/#how-it-works"
+                className="block rounded-sm py-1 text-warm-white/85 transition-colors hover:text-orange"
+              >
+                How it works
+              </a>
+            </li>
+            {signedIn && (
+              <li>
+                <MainNavLink to="/my-hackathons" className="block py-1">
+                  My hackathons
+                </MainNavLink>
+              </li>
+            )}
+            {signedIn && (
+              <li>
+                <MainNavLink to="/dashboard" className="block py-1">
+                  Dashboard
+                </MainNavLink>
+              </li>
+            )}
+            {!signedIn && (
+              <li>
+                <MainNavLink to="/login" className="block py-1">
+                  Log in
+                </MainNavLink>
+              </li>
+            )}
+            {isAdmin === true && (
+              <li>
+                <MainNavLink to="/admin/hackathons" className="block py-1">
+                  Admin
+                </MainNavLink>
+              </li>
+            )}
+          </ul>
+        </nav>
+      )}
     </div>
   )
 }
@@ -51,40 +184,40 @@ export function RootLayout() {
 
       <header className="relative z-20">
         <Container className="flex h-18 items-center justify-between gap-4">
-          <Link to="/" className="rounded-sm">
+          <Link to="/" className="shrink-0 rounded-sm">
             <Wordmark size="sm" />
           </Link>
 
           <nav aria-label="Main" className="hidden md:block">
-            <ul className="flex items-center gap-8 text-sm text-warm-white/85">
+            <ul className="flex items-center gap-8 text-sm">
               <li>
-                <Link to="/hackathons" className="rounded-sm transition-colors hover:text-orange">
-                  Hackathons
-                </Link>
+                <MainNavLink to="/hackathons">Hackathons</MainNavLink>
               </li>
               <li>
-                <a href="/#how-it-works" className="rounded-sm transition-colors hover:text-orange">
+                <a
+                  href="/#how-it-works"
+                  className="rounded-sm text-warm-white/85 transition-colors hover:text-orange"
+                >
                   How it works
                 </a>
               </li>
               {signedIn && (
                 <li>
-                  <Link to="/my-hackathons" className="rounded-sm transition-colors hover:text-orange">
-                    My hackathons
-                  </Link>
+                  <MainNavLink to="/my-hackathons">My hackathons</MainNavLink>
                 </li>
               )}
               {isAdmin === true && (
                 <li>
-                  <Link to="/admin/hackathons" className="rounded-sm transition-colors hover:text-orange">
-                    Admin
-                  </Link>
+                  <MainNavLink to="/admin/hackathons">Admin</MainNavLink>
                 </li>
               )}
             </ul>
           </nav>
 
-          <HeaderActions />
+          <div className="flex items-center gap-2 sm:gap-3">
+            <HeaderActions />
+            <MobileMenu />
+          </div>
         </Container>
       </header>
 
@@ -93,11 +226,60 @@ export function RootLayout() {
       </main>
 
       <footer className="border-t border-burgundy/60 bg-ink">
-        <Container className="flex flex-col gap-6 py-10 sm:flex-row sm:items-end sm:justify-between">
+        <Container className="flex flex-col gap-8 py-10 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <Wordmark size="sm" />
             <p className="mt-3 text-sm text-warm-white/80">Find your people. Build together.</p>
           </div>
+          <nav aria-label="Footer">
+            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <li>
+                <Link
+                  to="/hackathons"
+                  className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                >
+                  Hackathons
+                </Link>
+              </li>
+              <li>
+                <a
+                  href="/#how-it-works"
+                  className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                >
+                  How it works
+                </a>
+              </li>
+              {signedIn ? (
+                <li>
+                  <Link
+                    to="/my-hackathons"
+                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                  >
+                    My hackathons
+                  </Link>
+                </li>
+              ) : (
+                <li>
+                  <Link
+                    to="/signup"
+                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                  >
+                    Create an account
+                  </Link>
+                </li>
+              )}
+              {isAdmin === true && (
+                <li>
+                  <Link
+                    to="/admin/hackathons"
+                    className="rounded-sm text-warm-white/80 transition-colors hover:text-orange"
+                  >
+                    Admin
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </nav>
           <p className="text-sm text-grey">© {currentYear} Matchyo</p>
         </Container>
       </footer>

@@ -69,7 +69,7 @@ export function ProfileReviewPage() {
         }
         if (!state.state.interview || state.state.interview.status !== 'completed') {
           setPhase('error')
-          setMessage('Finish your interview first — your profile is generated from your answers.')
+          setMessage('Finish your interview first. Your profile is generated from your answers.')
           return
         }
         if (state.state.profile) {
@@ -194,7 +194,7 @@ export function ProfileReviewPage() {
         This profile is specific to this hackathon.{' '}
         {confirmed
           ? 'It’s confirmed and used for teammate matching in this hackathon.'
-          : 'Confirm it when it looks right — a confirmed profile is required before you can be matched with teammates.'}
+          : 'Confirm it when it looks right. A confirmed profile is required before you can be matched with teammates.'}
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -229,8 +229,8 @@ export function ProfileReviewPage() {
         <div className="mt-6 max-w-xl">
           <FormAlert tone="info">
             {aiAvailable
-              ? 'We couldn’t generate your profile automatically from your answers, so it’s empty — fill in what you’d like below.'
-              : 'AI is unavailable right now, so your profile is empty — fill in what you’d like below.'}{' '}
+              ? 'We couldn’t generate your profile automatically from your answers, so it’s empty. Fill in what you’d like below.'
+              : 'AI is unavailable right now, so your profile is empty. Fill in what you’d like below.'}{' '}
             At least one detail is needed before you can confirm.
           </FormAlert>
         </div>
@@ -344,7 +344,7 @@ export function ProfileReviewPage() {
           </div>
           <p className="text-xs leading-relaxed text-grey">
             Your profile must be confirmed before it can be used for teammate matching in this
-            hackathon. Leave a section empty if it isn’t relevant — at least one detail is needed
+            hackathon. Leave a section empty if it isn’t relevant; at least one detail is needed
             before confirming.
           </p>
         </form>
@@ -357,12 +357,12 @@ function SummaryList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null
   return (
     <section>
-      <h2 className="text-sm font-semibold tracking-widest text-grey uppercase">{label}</h2>
-      <ul className="mt-3 flex flex-wrap gap-2">
+      <h2 className="text-xs font-semibold tracking-widest text-grey uppercase">{label}</h2>
+      <ul className="mt-2 flex flex-wrap gap-2">
         {items.map((item) => (
           <li
             key={item}
-            className="inline-flex items-center rounded-full border border-burgundy/80 bg-burgundy/20 px-3 py-1 text-sm text-warm-white/85"
+            className="inline-flex items-center rounded-full border border-burgundy/80 bg-burgundy/20 px-2.5 py-1 text-sm text-warm-white/85"
           >
             {item}
           </li>
@@ -376,8 +376,8 @@ function SummaryText({ label, text }: { label: string; text: string }) {
   if (!text.trim()) return null
   return (
     <section>
-      <h2 className="text-sm font-semibold tracking-widest text-grey uppercase">{label}</h2>
-      <p className="mt-3 leading-relaxed text-warm-white/90">{text}</p>
+      <h2 className="text-xs font-semibold tracking-widest text-grey uppercase">{label}</h2>
+      <p className="mt-2 leading-relaxed text-warm-white/90">{text}</p>
     </section>
   )
 }
