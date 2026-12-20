@@ -2,10 +2,10 @@
 
 > **Find your people. Build together.**
 
-[![Live app](https://img.shields.io/badge/Live%20app-matchyo.vercel.app-FF6D29?style=flat-square&labelColor=161316)](https://matchyo.vercel.app)
+[![Live app](https://img.shields.io/badge/Live%20app-matchyo.site-FF6D29?style=flat-square&labelColor=161316)](https://matchyo.site)
 [![GitHub](https://img.shields.io/badge/GitHub-Queenxrypt%2FMatchyo-6D261F?style=flat-square&labelColor=161316)](https://github.com/Queenxrypt/Matchyo)
 
-- **Live app:** https://matchyo.vercel.app
+- **Live app:** https://matchyo.site
 - **Repository:** https://github.com/Queenxrypt/Matchyo
 
 ## Product overview
