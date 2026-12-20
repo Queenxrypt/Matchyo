@@ -36,7 +36,7 @@ Built for the Fireworks Ultra-fast Buildathon (Indie track). See [`PROJECT_BRIEF
 
 ## Getting started
 
-Requirements: Node.js 22 or later (developed on Node 24) and npm.
+Requirements: Node.js 22.13 or later (developed on Node 24) and npm. The minimum is set in `package.json` `engines`, which Vercel also uses to pick the Node version for builds and functions; the production build fails on older Node because `verify:api` needs it.
 
 ```bash
 npm install
@@ -71,7 +71,8 @@ vercel dev
 | Command | Description |
 |---|---|
 | `npm run dev` | Start the Vite development server (frontend only) |
-| `npm run build` | Type-check (`tsc -b`) and build for production into `dist/` |
+| `npm run build` | Type-check (`tsc -b`), build for production into `dist/`, then run `verify:api` |
+| `npm run verify:api` | Check that every `api/` endpoint loads and runs the way Vercel deploys it (per-file transpile, no bundling, ESM with explicit `.js` imports). Requires Node 22.13 or later and fails on older versions |
 | `npm run lint` | Lint with oxlint |
 | `npm run typecheck` | Type-check with `tsc -b` (covers `src/`, `server/`, `api/` and configs) |
 | `npm test` | Run unit and component tests (Vitest, no network) |

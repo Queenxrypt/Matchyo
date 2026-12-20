@@ -11,13 +11,13 @@ import {
   hasProfileErrors,
   normalizeProfileFields,
   validateProfileFields,
-} from '../../src/interviews/logic'
-import type { ProfileFields } from '../../src/interviews/types'
-import { editProfile, type RpcResult } from '../../src/interviews/rpc'
-import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http'
-import { loadParticipantContext, loadProfile } from '../../server/participant'
-import { allowRequest } from '../../server/rateLimit'
-import { userClientFromRequest, type UserClient } from '../../server/session'
+} from '../../src/interviews/logic.js'
+import type { ProfileFields } from '../../src/interviews/types.js'
+import { editProfile, type RpcResult } from '../../src/interviews/rpc.js'
+import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http.js'
+import { loadParticipantContext, loadProfile } from '../../server/participant.js'
+import { allowRequest } from '../../server/rateLimit.js'
+import { userClientFromRequest, type UserClient } from '../../server/session.js'
 
 /** Reads the six profile fields from a parsed body; null when any is missing or wrongly typed. */
 function readFields(value: Record<string, unknown>): ProfileFields | null {

@@ -4,8 +4,8 @@
  * details — every message here is safe to show a participant.
  */
 
-import type { RpcResult } from '../src/interviews/rpc'
-import { RPC_CONFLICT, RPC_FORBIDDEN } from '../src/interviews/rpc'
+import type { RpcResult } from '../src/interviews/rpc.js'
+import { RPC_CONFLICT, RPC_FORBIDDEN } from '../src/interviews/rpc.js'
 
 export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

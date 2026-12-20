@@ -7,12 +7,12 @@
  * confirmation. The same rule is enforced again by the database.
  */
 
-import { isProfileBlank, profileFieldsOf } from '../../src/interviews/logic'
-import { confirmProfile, type RpcResult } from '../../src/interviews/rpc'
-import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http'
-import { loadParticipantContext, loadProfile } from '../../server/participant'
-import { allowRequest } from '../../server/rateLimit'
-import { userClientFromRequest, type UserClient } from '../../server/session'
+import { isProfileBlank, profileFieldsOf } from '../../src/interviews/logic.js'
+import { confirmProfile, type RpcResult } from '../../src/interviews/rpc.js'
+import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http.js'
+import { loadParticipantContext, loadProfile } from '../../server/participant.js'
+import { allowRequest } from '../../server/rateLimit.js'
+import { userClientFromRequest, type UserClient } from '../../server/session.js'
 
 export async function handleProfileConfirm(
   client: UserClient,

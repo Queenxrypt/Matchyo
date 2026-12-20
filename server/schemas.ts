@@ -16,8 +16,8 @@ import {
   isValidQuestionText,
   normalizeProfileFields,
   validateProfileFields,
-} from '../src/interviews/logic'
-import type { ProfileFields } from '../src/interviews/types'
+} from '../src/interviews/logic.js'
+import type { ProfileFields } from '../src/interviews/types.js'
 
 /* ----------------------------------------------------- follow-up decision */
 

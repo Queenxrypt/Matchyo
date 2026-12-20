@@ -21,21 +21,21 @@
  *      an AI-generated profile, and manual content is never overwritten.
  */
 
-import { EMPTY_PROFILE_FIELDS, isProfileBlank, profileFieldsOf } from '../../src/interviews/logic'
+import { EMPTY_PROFILE_FIELDS, isProfileBlank, profileFieldsOf } from '../../src/interviews/logic.js'
 import {
   claimExtraction,
   completeExtraction,
   failExtraction,
   upsertProfileDraft,
-} from '../../src/interviews/rpc'
-import type { ParticipantProfile } from '../../src/interviews/types'
-import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks'
-import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http'
-import { loadInterviewState, loadParticipantContext, loadProfile } from '../../server/participant'
-import { extractionSystemPrompt, transcriptText } from '../../server/prompts'
-import { allowRequest } from '../../server/rateLimit'
-import { PROFILE_EXTRACTION_SCHEMA, validateExtractedProfile } from '../../server/schemas'
-import { userClientFromRequest, type UserClient } from '../../server/session'
+} from '../../src/interviews/rpc.js'
+import type { ParticipantProfile } from '../../src/interviews/types.js'
+import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
+import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http.js'
+import { loadInterviewState, loadParticipantContext, loadProfile } from '../../server/participant.js'
+import { extractionSystemPrompt, transcriptText } from '../../server/prompts.js'
+import { allowRequest } from '../../server/rateLimit.js'
+import { PROFILE_EXTRACTION_SCHEMA, validateExtractedProfile } from '../../server/schemas.js'
+import { userClientFromRequest, type UserClient } from '../../server/session.js'
 
 export type ExtractResponse = {
   profile: ParticipantProfile

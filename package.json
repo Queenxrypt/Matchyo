@@ -2,9 +2,14 @@
   "name": "matchyo",
   "private": true,
   "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run verify:api",
+    "verify:api": "node --disable-warning=ExperimentalWarning scripts/verify-api.mjs",
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "vitest run",

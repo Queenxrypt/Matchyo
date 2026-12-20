@@ -7,11 +7,11 @@
  * building for.
  */
 
-import { formatDateRange } from '../src/hackathons/logic'
-import type { Hackathon } from '../src/hackathons/types'
-import type { InterviewMessage } from '../src/interviews/types'
-import type { LlmMessage } from './fireworks'
-import { FOLLOW_UP_DECISION_SCHEMA, PROFILE_EXTRACTION_SCHEMA } from './schemas'
+import { formatDateRange } from '../src/hackathons/logic.js'
+import type { Hackathon } from '../src/hackathons/types.js'
+import type { InterviewMessage } from '../src/interviews/types.js'
+import type { LlmMessage } from './fireworks.js'
+import { FOLLOW_UP_DECISION_SCHEMA, PROFILE_EXTRACTION_SCHEMA } from './schemas.js'
 
 /** Keeps prompt size bounded: recent turns only, each capped. */
 const MAX_PROMPT_MESSAGES = 12

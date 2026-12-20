@@ -24,7 +24,7 @@ import {
   normalizeAnswer,
   pendingQuestion,
   validateAnswer,
-} from '../../src/interviews/logic'
+} from '../../src/interviews/logic.js'
 import {
   RPC_CONFLICT,
   appendAnswer,
@@ -32,9 +32,9 @@ import {
   completeInterview,
   startInterview,
   type RpcResult,
-} from '../../src/interviews/rpc'
-import type { Interview, InterviewMessage } from '../../src/interviews/types'
-import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks'
+} from '../../src/interviews/rpc.js'
+import type { Interview, InterviewMessage } from '../../src/interviews/types.js'
+import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
 import {
   errorResponse,
   jsonResponse,
@@ -43,16 +43,16 @@ import {
   readJsonBody,
   requireSlug,
   rpcFailure,
-} from '../../server/http'
+} from '../../server/http.js'
 import {
   loadInterviewState,
   loadParticipantContext,
   type ParticipantContext,
-} from '../../server/participant'
-import { followUpSystemPrompt, transcriptForModel } from '../../server/prompts'
-import { allowRequest } from '../../server/rateLimit'
-import { FOLLOW_UP_DECISION_SCHEMA, validateFollowUpDecision } from '../../server/schemas'
-import { userClientFromRequest, type UserClient } from '../../server/session'
+} from '../../server/participant.js'
+import { followUpSystemPrompt, transcriptForModel } from '../../server/prompts.js'
+import { allowRequest } from '../../server/rateLimit.js'
+import { FOLLOW_UP_DECISION_SCHEMA, validateFollowUpDecision } from '../../server/schemas.js'
+import { userClientFromRequest, type UserClient } from '../../server/session.js'
 
 export type TurnResponse = {
   status: 'in_progress' | 'completed'
