@@ -34,7 +34,7 @@ import {
   type RpcResult,
 } from '../../src/interviews/rpc.js'
 import type { Interview, InterviewMessage } from '../../src/interviews/types.js'
-import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
+import { describeLlmError, fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
 import {
   errorResponse,
   jsonResponse,
@@ -50,6 +50,7 @@ import {
   type ParticipantContext,
 } from '../../server/participant.js'
 import { followUpSystemPrompt, transcriptForModel } from '../../server/prompts.js'
+import { errorName, logEvent } from '../../server/log.js'
 import { allowRequest } from '../../server/rateLimit.js'
 import { FOLLOW_UP_DECISION_SCHEMA, validateFollowUpDecision } from '../../server/schemas.js'
 import { userClientFromRequest, type UserClient } from '../../server/session.js'
@@ -201,6 +202,11 @@ export async function handleTurn(
       validateFollowUpDecision,
     )
     if (!decision.ok) {
+      // Content-free diagnostics only (kind, status, codes, counts, model).
+      logEvent('fireworks_followup_failed', {
+        endpoint: 'interview/turn',
+        ...describeLlmError(decision.error),
+      })
       // Transient AI failure. The answer (if any) is already saved and
       // nothing else changed: return the state and let the client retry.
       return turnResponse(interview, messages, true, followUpsAvailable)
@@ -285,8 +291,9 @@ export async function POST(request: Request): Promise<Response> {
       questionMessageId,
       answerText,
     })
-  } catch {
-    // Never log request bodies, tokens or keys: safe message only.
+  } catch (error) {
+    // Log the error class only: never request bodies, tokens, keys or messages.
+    logEvent('endpoint_exception', { endpoint: 'interview/turn', errorName: errorName(error) })
     return errorResponse(500, 'Something went wrong. Please try again.')
   }
 }

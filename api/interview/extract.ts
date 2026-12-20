@@ -29,8 +29,9 @@ import {
   upsertProfileDraft,
 } from '../../src/interviews/rpc.js'
 import type { ParticipantProfile } from '../../src/interviews/types.js'
-import { fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
+import { describeLlmError, fireworksClientFromEnv, type LlmClient } from '../../server/fireworks.js'
 import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http.js'
+import { errorName, logEvent } from '../../server/log.js'
 import { loadInterviewState, loadParticipantContext, loadProfile } from '../../server/participant.js'
 import { extractionSystemPrompt, transcriptText } from '../../server/prompts.js'
 import { allowRequest } from '../../server/rateLimit.js'
@@ -98,6 +99,12 @@ export async function handleExtract(
     if (extraction.ok) {
       fields = extraction.value
       extractionFailed = false
+    } else {
+      // Content-free diagnostics only (kind, status, codes, counts, model).
+      logEvent('fireworks_extraction_failed', {
+        endpoint: 'interview/extract',
+        ...describeLlmError(extraction.error),
+      })
     }
   }
 
@@ -107,6 +114,11 @@ export async function handleExtract(
     // newer request's extraction.
     const completed = await completeExtraction(client, state.interview.id, claimToken, fields)
     if (!completed.ok) {
+      // The PostgreSQL error code is a fixed identifier, safe to log.
+      logEvent('extraction_complete_failed', {
+        endpoint: 'interview/extract',
+        rpcCode: completed.code ?? 'none',
+      })
       // The claim may have expired mid-call, the profile changed underneath,
       // or a newer claim took over. Release is token-guarded too, so this
       // can only clear our own claim; a token mismatch is safely ignored.
@@ -149,7 +161,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!slug) return errorResponse(400, 'That request wasn’t understood. Try again.')
 
     return await handleExtract(session.client, session.userId, fireworksClientFromEnv(), { slug })
-  } catch {
+  } catch (error) {
+    // Log the error class only: never request bodies, tokens, keys or messages.
+    logEvent('endpoint_exception', { endpoint: 'interview/extract', errorName: errorName(error) })
     return errorResponse(500, 'Something went wrong. Please try again.')
   }
 }

@@ -27,7 +27,11 @@ const postState = vi.hoisted(() => ({
   session: { ok: true, client: null as unknown, userId: 'u-post' } as unknown,
 }))
 vi.mock('../session', () => ({ userClientFromRequest: vi.fn(() => postState.session) }))
-vi.mock('../fireworks', () => ({ fireworksClientFromEnv: vi.fn(() => null) }))
+vi.mock('../fireworks', async (importOriginal) => ({
+  // Keep the real helpers (describeLlmError); only the env factory is faked.
+  ...(await importOriginal<typeof import('../fireworks')>()),
+  fireworksClientFromEnv: vi.fn(() => null),
+}))
 
 const hackathon = {
   id: 'h1',
@@ -455,5 +459,84 @@ describe('POST /api/interview/turn — request validation', () => {
       }),
     )
     expect(res.status).toBe(400)
+  })
+
+  it('logs an unexpected exception with the error class only and returns the generic 500', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // A null client makes the handler throw a TypeError mid-request.
+    postState.session = { ok: true, client: null, userId: 'u-post-secret-id' }
+    const res = await POST(
+      new Request('https://matchyo.test/api/interview/turn', {
+        method: 'POST',
+        body: JSON.stringify({ slug: 'demo-athon' }),
+      }),
+    )
+    expect(res.status).toBe(500)
+    const lines = warn.mock.calls.map((call) => String(call[0]))
+    const logged = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(logged).toContainEqual({ event: 'endpoint_exception', endpoint: 'interview/turn', errorName: 'TypeError' })
+    const all = lines.join('\n')
+    expect(all).not.toContain('demo-athon')
+    expect(all).not.toContain('u-post-secret-id')
+    warn.mockRestore()
+  })
+})
+
+describe('handleTurn — Fireworks failure diagnostics', () => {
+  it('logs a content-free line when the follow-up decision fails, and keeps the retry response', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const llm = {
+      completeJson: vi.fn(async () => ({
+        ok: false as const,
+        error: {
+          kind: 'truncated' as const,
+          diagnostics: {
+            model: 'accounts/fireworks/models/deepseek-v4p1-flash',
+            attempt: 1,
+            status: 200,
+            finishReason: 'length',
+            contentLength: 0,
+            hasReasoningContent: true,
+            promptTokens: 812,
+            completionTokens: 256,
+            reasoningTokens: 256,
+          },
+        },
+      })),
+    }
+    const userId = nextUser()
+    const { client } = makeFakeClient(
+      tables({ row: interviewRow() }, [{ rows: [msg()] }, { rows: [msg(), answer({ content: 'My secret answer.' })] }]),
+    )
+    const res = await handleTurn(client, userId, llm as unknown as LlmClient, {
+      slug: 'demo-athon',
+      questionMessageId: 'q1',
+      answerText: 'My secret answer.',
+    })
+    // Response contract unchanged: 200 with requiresRetry.
+    expect(res.status).toBe(200)
+    expect((await jsonBody<TurnBody>(res)).requiresRetry).toBe(true)
+
+    const lines = warn.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0])).toEqual({
+      event: 'fireworks_followup_failed',
+      endpoint: 'interview/turn',
+      kind: 'truncated',
+      model: 'accounts/fireworks/models/deepseek-v4p1-flash',
+      attempt: 1,
+      status: 200,
+      finishReason: 'length',
+      contentLength: 0,
+      hasReasoningContent: true,
+      promptTokens: 812,
+      completionTokens: 256,
+      reasoningTokens: 256,
+    })
+    expect(lines[0]).not.toContain('secret answer')
+    expect(lines[0]).not.toContain('demo-athon')
+    expect(lines[0]).not.toContain(userId)
+    expect(lines[0]).not.toContain(CORE_QUESTIONS[0])
+    warn.mockRestore()
   })
 })

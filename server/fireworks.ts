@@ -24,7 +24,36 @@ export type LlmJsonRequest = {
   maxTokens: number
 }
 
-export type LlmError =
+/**
+ * Content-free facts about a failed provider call, safe to log. Never holds
+ * the API key, headers, prompt, messages, model output or provider error
+ * messages (which can echo request text) — only codes, counts and flags.
+ */
+export type LlmDiagnostics = {
+  /** Model id the request was sent to. */
+  model: string
+  /** 1-based attempt number that produced this outcome (retries increase it). */
+  attempt: number
+  /** HTTP status returned by the provider, when a response arrived. */
+  status?: number
+  /** Provider error `type` / `code` from an error body, when safe-looking tokens. */
+  providerErrorType?: string
+  providerErrorCode?: string
+  /** choices[0].finish_reason, when present. */
+  finishReason?: string
+  /** Character length of choices[0].message.content (0 when missing). */
+  contentLength?: number
+  /** Whether the response carried reasoning_content (reasoning models). */
+  hasReasoningContent?: boolean
+  /** Token usage reported by the provider. */
+  promptTokens?: number
+  completionTokens?: number
+  reasoningTokens?: number
+  /** Error class name for network failures (e.g. "TypeError"). */
+  errorName?: string
+}
+
+type LlmErrorKind =
   /** FIREWORKS_API_KEY is not configured in the environment. */
   | { kind: 'not_configured' }
   /** The request exceeded its timeout. Not retried. */
@@ -41,6 +70,8 @@ export type LlmError =
   | { kind: 'truncated' }
   /** The model's JSON parsed but failed the caller's validator. Retried once. */
   | { kind: 'schema_rejected' }
+
+export type LlmError = LlmErrorKind & { diagnostics?: LlmDiagnostics }
 
 export type LlmCompletion<T> = { ok: true; value: T } | { ok: false; error: LlmError }
 
@@ -106,8 +137,45 @@ function delay(ms: number): Promise<void> {
   })
 }
 
+/** Provider codes are only kept when they look like identifiers, never free text. */
+const SAFE_TOKEN = /^[A-Za-z0-9_.:-]{1,64}$/
+
+function safeToken(value: unknown): string | undefined {
+  const text = typeof value === 'number' ? String(value) : value
+  return typeof text === 'string' && SAFE_TOKEN.test(text) ? text : undefined
+}
+
+function safeCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * Flattens an LlmError into log-safe primitive fields: the failure kind plus
+ * its diagnostics. Contains no prompt, content, key or personal data.
+ */
+export function describeLlmError(error: LlmError): Record<string, string | number | boolean> {
+  const fields: Record<string, string | number | boolean> = { kind: error.kind }
+  if (error.kind === 'api') fields.status = error.status
+  for (const [key, value] of Object.entries(error.diagnostics ?? {})) {
+    if (value !== undefined) fields[key] = value
+  }
+  return fields
+}
+
+type ChatCompletionBody = {
+  choices?: Array<{
+    message?: { content?: unknown; reasoning_content?: unknown }
+    finish_reason?: unknown
+  }>
+  usage?: {
+    prompt_tokens?: unknown
+    completion_tokens?: unknown
+    completion_tokens_details?: { reasoning_tokens?: unknown }
+  }
+}
+
 type TransportResult =
-  | { ok: true; content: string; finishReason: string | null }
+  | { ok: true; content: string; finishReason: string | null; diagnostics: LlmDiagnostics }
   | { ok: false; error: LlmError }
 
 export class FireworksClient implements LlmClient {
@@ -133,9 +201,9 @@ export class FireworksClient implements LlmClient {
     let last: LlmCompletion<T> = { ok: false, error: { kind: 'api', status: 0 } }
     for (let attempt = 0; attempt <= this.config.maxRetries; attempt++) {
       if (attempt > 0) await delay(this.config.retryDelayMs)
-      const transport = await this.transport(request)
+      const transport = await this.transport(request, attempt + 1)
       if (transport.ok) {
-        const outcome = this.parseAndValidate(transport.content, transport.finishReason, validate)
+        const outcome = this.parseAndValidate(transport.content, transport.diagnostics, validate)
         if (outcome.ok || !retryableError(outcome.error)) return outcome
         last = outcome
       } else {
@@ -147,7 +215,8 @@ export class FireworksClient implements LlmClient {
   }
 
   /** One HTTP attempt: delivers the response content, or a transport error. */
-  private async transport(request: LlmJsonRequest): Promise<TransportResult> {
+  private async transport(request: LlmJsonRequest, attempt: number): Promise<TransportResult> {
+    const diagnostics: LlmDiagnostics = { model: this.config.model, attempt }
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.config.timeoutMs)
     try {
@@ -168,27 +237,52 @@ export class FireworksClient implements LlmClient {
         }),
         signal: controller.signal,
       })
-      if (!response.ok) return { ok: false, error: { kind: 'api', status: response.status } }
-      let body: unknown
+      diagnostics.status = response.status
+      if (!response.ok) {
+        // Keep only identifier-like error type/code; never the message, which
+        // can echo request content.
+        const errorBody = (await response.json().catch(() => null)) as { error?: unknown } | null
+        const providerError = errorBody?.error
+        if (typeof providerError === 'object' && providerError !== null) {
+          const { type, code } = providerError as { type?: unknown; code?: unknown }
+          diagnostics.providerErrorType = safeToken(type)
+          diagnostics.providerErrorCode = safeToken(code)
+        }
+        return { ok: false, error: { kind: 'api', status: response.status, diagnostics } }
+      }
+      let body: ChatCompletionBody
       try {
-        body = await response.json()
+        body = (await response.json()) as ChatCompletionBody
       } catch {
-        return { ok: false, error: { kind: 'invalid_json' } }
+        return { ok: false, error: { kind: 'invalid_json', diagnostics } }
       }
-      const choice = (
-        body as { choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }> }
-      ).choices?.[0]
+      const choice = body.choices?.[0]
       const content = choice?.message?.content
-      if (typeof content !== 'string' || content.trim() === '') {
-        return { ok: false, error: { kind: 'empty_content' } }
-      }
       const finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null
-      return { ok: true, content, finishReason }
+      if (finishReason !== null) diagnostics.finishReason = safeToken(finishReason) ?? 'unrecognised'
+      diagnostics.contentLength = typeof content === 'string' ? content.length : 0
+      const reasoning = choice?.message?.reasoning_content
+      diagnostics.hasReasoningContent = typeof reasoning === 'string' && reasoning.length > 0
+      diagnostics.promptTokens = safeCount(body.usage?.prompt_tokens)
+      diagnostics.completionTokens = safeCount(body.usage?.completion_tokens)
+      diagnostics.reasoningTokens = safeCount(body.usage?.completion_tokens_details?.reasoning_tokens)
+
+      // Token-limit cut-offs are classified first: a reasoning model can spend
+      // the whole budget on reasoning and return empty content, which must be
+      // reported as truncation rather than as an empty response.
+      if (finishReason === 'length') {
+        return { ok: false, error: { kind: 'truncated', diagnostics } }
+      }
+      if (typeof content !== 'string' || content.trim() === '') {
+        return { ok: false, error: { kind: 'empty_content', diagnostics } }
+      }
+      return { ok: true, content, finishReason, diagnostics }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        return { ok: false, error: { kind: 'timeout' } }
+        return { ok: false, error: { kind: 'timeout', diagnostics } }
       }
-      return { ok: false, error: { kind: 'network' } }
+      diagnostics.errorName = error instanceof Error ? safeToken(error.name) : undefined
+      return { ok: false, error: { kind: 'network', diagnostics } }
     } finally {
       clearTimeout(timer)
     }
@@ -197,18 +291,17 @@ export class FireworksClient implements LlmClient {
   /** Turns raw content into a validated value; never trusts the model. */
   private parseAndValidate<T>(
     content: string,
-    finishReason: string | null,
+    diagnostics: LlmDiagnostics,
     validate: (value: unknown) => T | null,
   ): LlmCompletion<T> {
-    if (finishReason === 'length') return { ok: false, error: { kind: 'truncated' } }
     let parsed: unknown
     try {
       parsed = JSON.parse(content)
     } catch {
-      return { ok: false, error: { kind: 'invalid_json' } }
+      return { ok: false, error: { kind: 'invalid_json', diagnostics } }
     }
     const value = validate(parsed)
-    if (value === null) return { ok: false, error: { kind: 'schema_rejected' } }
+    if (value === null) return { ok: false, error: { kind: 'schema_rejected', diagnostics } }
     return { ok: true, value }
   }
 }

@@ -11,6 +11,7 @@ import { isProfileBlank, profileFieldsOf } from '../../src/interviews/logic.js'
 import { confirmProfile, type RpcResult } from '../../src/interviews/rpc.js'
 import { errorResponse, jsonResponse, readJsonBody, requireSlug, rpcFailure } from '../../server/http.js'
 import { loadParticipantContext, loadProfile } from '../../server/participant.js'
+import { errorName, logEvent } from '../../server/log.js'
 import { allowRequest } from '../../server/rateLimit.js'
 import { userClientFromRequest, type UserClient } from '../../server/session.js'
 
@@ -60,7 +61,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!slug) return errorResponse(400, 'That request wasn’t understood. Try again.')
 
     return await handleProfileConfirm(session.client, session.userId, { slug })
-  } catch {
+  } catch (error) {
+    // Log the error class only: never request bodies, tokens, keys or messages.
+    logEvent('endpoint_exception', { endpoint: 'profile/confirm', errorName: errorName(error) })
     return errorResponse(500, 'Something went wrong. Please try again.')
   }
 }

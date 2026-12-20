@@ -395,3 +395,61 @@ describe('handleExtract — failure, fallback, retry and stale claims', () => {
     expect(body.extractionFailed).toBe(true)
   })
 })
+
+describe('handleExtract — failure diagnostics', () => {
+  it('logs a content-free line when extraction fails, with the response contract unchanged', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const llm = fakeLlm({
+      ok: false,
+      error: {
+        kind: 'api',
+        // fakeLlm's type is loose; the real adapter attaches these fields.
+        ...({ status: 403, diagnostics: { model: 'm', attempt: 1, status: 403, providerErrorCode: 'PERMISSION_DENIED' } } as object),
+      } as { kind: string },
+    })
+    const userId = nextUser()
+    const { client } = makeFakeClient(
+      tables({ row: interviewRow() }, [{ row: null }, { row: blankDraft() }]),
+      rpcReplies({ extraction_claim: claimed('tok-1'), profile_upsert_draft: { data: 'p1' } }),
+    )
+    const res = await handleExtract(client, userId, llm.client, { slug: 'demo-athon' })
+    expect(res.status).toBe(200)
+    expect((await jsonBody<ExtractBody>(res)).extractionFailed).toBe(true)
+
+    const lines = warn.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0])).toEqual({
+      event: 'fireworks_extraction_failed',
+      endpoint: 'interview/extract',
+      kind: 'api',
+      status: 403,
+      model: 'm',
+      attempt: 1,
+      providerErrorCode: 'PERMISSION_DENIED',
+    })
+    // No transcript, slug or user id in the log line.
+    expect(lines[0]).not.toContain('I build interfaces.')
+    expect(lines[0]).not.toContain('demo-athon')
+    expect(lines[0]).not.toContain(userId)
+    warn.mockRestore()
+  })
+
+  it('logs the database error code when completing the extraction fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const llm = fakeLlm({ ok: true, value: extracted })
+    const { client } = makeFakeClient(
+      tables({ row: interviewRow() }, []),
+      rpcReplies({ extraction_claim: claimed('tok-1'), extraction_complete: { error: { code: '22023' } } }),
+    )
+    const res = await handleExtract(client, nextUser(), llm.client, { slug: 'demo-athon' })
+    expect(res.status).toBe(409)
+    const lines = warn.mock.calls.map((call) => String(call[0]))
+    expect(lines.map((line) => JSON.parse(line))).toContainEqual({
+      event: 'extraction_complete_failed',
+      endpoint: 'interview/extract',
+      rpcCode: '22023',
+    })
+    expect(lines.join('\n')).not.toContain('TypeScript')
+    warn.mockRestore()
+  })
+})

@@ -3,6 +3,7 @@ import {
   DEFAULT_FIREWORKS_BASE_URL,
   DEFAULT_FIREWORKS_MODEL,
   FireworksClient,
+  describeLlmError,
   fireworksClientFromEnv,
   type LlmJsonRequest,
 } from './fireworks'
@@ -121,21 +122,21 @@ describe('failures and retries', () => {
   it('retries a 429 once and reports the api error when it persists', async () => {
     fetchMock.mockResolvedValue(jsonResponse(429, { error: 'slow down' }))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'api', status: 429 } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', status: 429 } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('does not retry a 400', async () => {
     fetchMock.mockResolvedValue(jsonResponse(400, { error: 'bad request' }))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'api', status: 400 } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'api', status: 400 } })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('retries a network failure once and reports it when it persists', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'network' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'network' } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -151,21 +152,21 @@ describe('failures and retries', () => {
         }),
     )
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'timeout' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'timeout' } })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('reports truncated output (finish_reason length) without retrying', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, completion('{"a":"x"', 'length')))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'truncated' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'truncated' } })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('reports empty content without retrying', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { choices: [{ message: { content: null } }] }))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'empty_content' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'empty_content' } })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -174,7 +175,7 @@ describe('failures and retries', () => {
       .mockResolvedValueOnce(jsonResponse(200, completion('not json at all')))
       .mockResolvedValueOnce(jsonResponse(200, completion('still not json')))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'invalid_json' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'invalid_json' } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -184,7 +185,7 @@ describe('failures and retries', () => {
       .mockResolvedValueOnce(jsonResponse(200, completion('{"a":42}')))
       .mockResolvedValueOnce(jsonResponse(200, completion('{"a":42}')))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'schema_rejected' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'schema_rejected' } })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -202,6 +203,138 @@ describe('failures and retries', () => {
   it('reports a non-JSON HTTP body as invalid_json', async () => {
     fetchMock.mockResolvedValue(new Response('gateway said no', { status: 200 }))
     const result = await makeClient().completeJson(request, () => null)
-    expect(result).toEqual({ ok: false, error: { kind: 'invalid_json' } })
+    expect(result).toMatchObject({ ok: false, error: { kind: 'invalid_json' } })
+  })
+})
+
+describe('failure diagnostics (content-free)', () => {
+  const PRIVATE = 'PRIVATE-PARTICIPANT-TEXT'
+
+  it('classifies a token-limit cut-off with empty content as truncated, with reasoning and usage facts', async () => {
+    // A reasoning model that spends the whole budget on reasoning returns
+    // content: null and finish_reason "length": that is truncation, not empty.
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, {
+        choices: [
+          { message: { content: null, reasoning_content: `thinking about ${PRIVATE}` }, finish_reason: 'length' },
+        ],
+        usage: { prompt_tokens: 812, completion_tokens: 256, completion_tokens_details: { reasoning_tokens: 256 } },
+      }),
+    )
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        kind: 'truncated',
+        diagnostics: {
+          model: DEFAULT_FIREWORKS_MODEL,
+          attempt: 1,
+          status: 200,
+          finishReason: 'length',
+          contentLength: 0,
+          hasReasoningContent: true,
+          promptTokens: 812,
+          completionTokens: 256,
+          reasoningTokens: 256,
+        },
+      },
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(result)).not.toContain(PRIVATE)
+  })
+
+  it('still reports empty content (not truncation) when finish_reason is not length', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: '   ' }, finish_reason: 'stop' }] }),
+    )
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        kind: 'empty_content',
+        diagnostics: { status: 200, finishReason: 'stop', contentLength: 3, hasReasoningContent: false },
+      },
+    })
+  })
+
+  it('keeps provider error type and code but never the provider error message', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(401, {
+        error: { type: 'invalid_request_error', code: 'UNAUTHENTICATED', message: `bad key near ${PRIVATE}` },
+      }),
+    )
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        kind: 'api',
+        status: 401,
+        diagnostics: {
+          model: DEFAULT_FIREWORKS_MODEL,
+          attempt: 1,
+          status: 401,
+          providerErrorType: 'invalid_request_error',
+          providerErrorCode: 'UNAUTHENTICATED',
+        },
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain(PRIVATE)
+    expect(JSON.stringify(result)).not.toContain('bad key')
+  })
+
+  it('drops provider codes that do not look like identifiers', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(400, { error: { type: `free text with ${PRIVATE}`, code: 'x'.repeat(200) } }),
+    )
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.diagnostics?.providerErrorType).toBeUndefined()
+      expect(result.error.diagnostics?.providerErrorCode).toBeUndefined()
+    }
+    expect(JSON.stringify(result)).not.toContain(PRIVATE)
+  })
+
+  it('records the attempt number and content facts on a schema rejection after the retry', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, completion(`{"a":"${PRIVATE}"}`)))
+      .mockResolvedValueOnce(jsonResponse(200, completion(`{"a":"${PRIVATE}"}`)))
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        kind: 'schema_rejected',
+        diagnostics: { attempt: 2, status: 200, finishReason: 'stop', contentLength: `{"a":"${PRIVATE}"}`.length },
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain(PRIVATE)
+  })
+
+  it('records the error class name for network failures', async () => {
+    fetchMock.mockRejectedValue(new TypeError(`fetch failed for ${PRIVATE}`))
+    const result = await makeClient().completeJson(request, () => null)
+    expect(result).toMatchObject({
+      ok: false,
+      error: { kind: 'network', diagnostics: { attempt: 2, errorName: 'TypeError' } },
+    })
+    expect(JSON.stringify(result)).not.toContain(PRIVATE)
+  })
+
+  it('flattens an error into primitive log fields without content', () => {
+    const fields = describeLlmError({
+      kind: 'api',
+      status: 403,
+      diagnostics: { model: 'accounts/fireworks/models/x', attempt: 1, status: 403, providerErrorCode: 'PERMISSION_DENIED' },
+    })
+    expect(fields).toEqual({
+      kind: 'api',
+      status: 403,
+      model: 'accounts/fireworks/models/x',
+      attempt: 1,
+      providerErrorCode: 'PERMISSION_DENIED',
+    })
+    for (const value of Object.values(fields)) {
+      expect(['string', 'number', 'boolean']).toContain(typeof value)
+    }
   })
 })
