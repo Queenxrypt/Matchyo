@@ -49,7 +49,7 @@ function renderAt(profileId: string) {
 beforeEach(() => mockLoad.mockReset())
 
 describe('MatchProfilePage', () => {
-  it('shows the confirmed matching profile, score and full breakdown', async () => {
+  it('shows the confirmed matching profile, overall score and reasons', async () => {
     mockLoad.mockResolvedValue({ ok: true, data })
     renderAt(ada.profileId)
     expect(await screen.findByRole('heading', { name: 'Ada', level: 1 })).toBeTruthy()
@@ -59,7 +59,20 @@ describe('MatchProfilePage', () => {
     expect(screen.getByText('A payments API.')).toBeTruthy()
     // An empty section is shown as such, never filled in.
     expect(screen.getByText('Not provided')).toBeTruthy()
-    // All six dimensions with their points.
+    expect(screen.getByRole('heading', { name: 'Why this match' })).toBeTruthy()
+    for (const reason of match!.reasons) {
+      expect(screen.getByText(reason)).toBeTruthy()
+    }
+    expect(screen.getByText(/Contact details aren’t shared/)).toBeTruthy()
+  })
+
+  it('does not render the internal scoring breakdown', async () => {
+    mockLoad.mockResolvedValue({ ok: true, data })
+    renderAt(ada.profileId)
+    await screen.findByRole('heading', { name: 'Ada', level: 1 })
+    expect(screen.queryByText(/How the score is calculated/i)).toBeNull()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    // No category labels, per-category points or weight-style fractions.
     for (const label of [
       'Skill complementarity',
       'Shared project interests',
@@ -68,9 +81,9 @@ describe('MatchProfilePage', () => {
       'Experience compatibility',
       'Teammate preferences',
     ]) {
-      expect(screen.getByRole('progressbar', { name: label })).toBeTruthy()
+      expect(screen.queryByText(label)).toBeNull()
     }
-    expect(screen.getByText(/Contact details aren’t shared/)).toBeTruthy()
+    expect(screen.queryByText(/\d+(\.\d+)?\s*\/\s*\d+/)).toBeNull()
   })
 
   it('refuses a profile id that is not among your recommendations', async () => {

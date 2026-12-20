@@ -4,7 +4,7 @@ import { Container } from '../components/Container'
 import { FormAlert } from '../components/FormAlert'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { MatchesStatePanel, ScoreBadge, TagList } from '../matching/MatchParts'
-import { candidateName, type Match } from '../matching/types'
+import { candidateName } from '../matching/types'
 import { useMatches } from '../matching/useMatches'
 
 function TextSection({ label, text }: { label: string; text: string }) {
@@ -18,47 +18,13 @@ function TextSection({ label, text }: { label: string; text: string }) {
   )
 }
 
-function Breakdown({ match }: { match: Match }) {
-  return (
-    <section className="mt-8 rounded-3xl border border-burgundy/70 bg-linear-to-b from-[#211315] to-ink p-5 sm:p-6">
-      <h2 className="text-lg font-bold text-warm-white">How the score is calculated</h2>
-      <ul className="mt-4 space-y-4">
-        {match.dimensions.map((dimension) => (
-          <li key={dimension.key}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium text-warm-white">{dimension.label}</span>
-              <span className="shrink-0 text-grey">
-                {dimension.points} / {dimension.maxPoints}
-              </span>
-            </div>
-            <div
-              className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-warm-white/10"
-              role="progressbar"
-              aria-label={dimension.label}
-              aria-valuemin={0}
-              aria-valuemax={dimension.maxPoints}
-              aria-valuenow={dimension.points}
-            >
-              <div
-                className="h-full rounded-full bg-orange"
-                style={{ width: `${Math.round((dimension.points / dimension.maxPoints) * 100)}%` }}
-              />
-            </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-warm-white/75">
-              {dimension.available ? dimension.explanation : `Not enough information — ${dimension.explanation}`}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 /**
  * One recommended participant's matching profile: their confirmed profile
- * fields and the full score breakdown. Reachable only for participants who
- * appear in your own recommendations for this hackathon — the data comes from
- * the same eligibility-enforcing endpoint, never a direct profile query.
+ * fields, overall score, match category and the short reasons for the match.
+ * The per-category scoring breakdown is internal and is not shown here.
+ * Reachable only for participants who appear in your own recommendations for
+ * this hackathon — the data comes from the same eligibility-enforcing
+ * endpoint, never a direct profile query.
  */
 export function MatchProfilePage() {
   const { slug, profileId } = useParams<{ slug: string; profileId: string }>()
@@ -131,8 +97,6 @@ export function MatchProfilePage() {
             <TextSection label="Hackathon goal" text={match.candidate.hackathonGoal} />
             <TextSection label="Looking for in teammates" text={match.candidate.teammatePreferences} />
           </section>
-
-          <Breakdown match={match} />
 
           <div className="mt-8">
             <ButtonRouteLink to={backTo} variant="outline" size="sm">

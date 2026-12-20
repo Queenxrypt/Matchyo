@@ -30,6 +30,7 @@ import type {
   MatchCandidate,
   MatchDimensionKey,
   MatchingFields,
+  ScoredMatch,
 } from '../../src/matching/types.js'
 
 export const DIMENSION_WEIGHTS: Record<MatchDimensionKey, number> = {
@@ -166,9 +167,11 @@ export function scoreSkills(viewer: MatchingFields, candidate: MatchingFields): 
   if (mine.length === 0 || theirs.length === 0) {
     return {
       ...unavailable(
-        theirs.length === 0
-          ? 'They haven’t listed any skills yet.'
-          : 'Add skills to your profile to compare skills.',
+        mine.length === 0 && theirs.length === 0
+          ? 'Neither profile lists skills yet, so skill fit couldn’t be assessed.'
+          : theirs.length === 0
+            ? 'They haven’t listed any skills yet, so skill fit couldn’t be assessed.'
+            : 'Add skills to your profile to compare skills.',
       ),
       complementary: theirs,
       shared: [],
@@ -192,11 +195,17 @@ export function scoreInterests(viewer: MatchingFields, candidate: MatchingFields
   const mine = cleanItems(viewer.projectInterests)
   const theirs = cleanItems(candidate.projectInterests)
   if (mine.length === 0 || theirs.length === 0) {
-    return unavailable('Not enough project-interest information to compare.')
+    return unavailable(
+      mine.length === 0 && theirs.length === 0
+        ? 'Neither profile lists project interests yet, so shared interests couldn’t be assessed.'
+        : theirs.length === 0
+          ? 'They haven’t listed any project interests yet, so shared interests couldn’t be assessed.'
+          : 'Add project interests to your profile to compare interests.',
+    )
   }
   const shared = theirs.filter((interest) => mine.some((own) => itemsMatch(own, interest)))
   if (shared.length === 0) {
-    return { score: 0, available: true, explanation: 'No overlapping project interests.', positive: false }
+    return { score: 0, available: true, explanation: 'Your project interests don’t overlap.', positive: false }
   }
   return {
     score: clamp01(shared.length / 2),
@@ -208,11 +217,19 @@ export function scoreInterests(viewer: MatchingFields, candidate: MatchingFields
 
 export function scoreGoal(viewer: MatchingFields, candidate: MatchingFields): DimensionResult {
   if (!viewer.hackathonGoal.trim() || !candidate.hackathonGoal.trim()) {
-    return unavailable('Not enough information about hackathon goals to compare.')
+    const viewerHas = viewer.hackathonGoal.trim().length > 0
+    const candidateHas = candidate.hackathonGoal.trim().length > 0
+    return unavailable(
+      !viewerHas && !candidateHas
+        ? 'Neither profile describes a hackathon goal yet, so goal alignment couldn’t be assessed.'
+        : !candidateHas
+          ? 'They haven’t described a hackathon goal yet, so goal alignment couldn’t be assessed.'
+          : 'Add your hackathon goal to your profile to compare goals.',
+    )
   }
   const shared = sharedKeywords(candidate.hackathonGoal, viewer.hackathonGoal)
   if (shared.length === 0) {
-    return { score: 0, available: true, explanation: 'Your hackathon goals don’t share key terms.', positive: false }
+    return { score: 0, available: true, explanation: 'Your hackathon goals don’t mention the same topics yet.', positive: false }
   }
   return {
     score: clamp01(shared.length / 3),
@@ -231,7 +248,13 @@ export function scoreRoles(viewer: MatchingFields, candidate: MatchingFields): D
   const mine = cleanItems(viewer.preferredRoles)
   const theirs = cleanItems(candidate.preferredRoles)
   if (mine.length === 0 || theirs.length === 0) {
-    return unavailable('Not enough role information to compare.')
+    return unavailable(
+      mine.length === 0 && theirs.length === 0
+        ? 'Neither profile lists preferred roles yet, so role fit couldn’t be assessed.'
+        : theirs.length === 0
+          ? 'They haven’t listed a preferred role yet, so role fit couldn’t be assessed.'
+          : 'Add your preferred roles to your profile to compare roles.',
+    )
   }
   const concrete = (roles: string[]) => roles.filter((role) => !isOpenRole(role) && !isUndecidedRole(role))
   const myConcrete = concrete(mine)
@@ -262,17 +285,18 @@ export function scoreRoles(viewer: MatchingFields, candidate: MatchingFields): D
 export function scoreExperience(viewer: MatchingFields, candidate: MatchingFields): DimensionResult {
   const yourFocus = [viewer.hackathonGoal, ...viewer.projectInterests].join(' ')
   if (!candidate.experienceSummary.trim()) {
-    return unavailable('They haven’t described their building experience.')
+    return unavailable('They haven’t described their building experience yet, so experience fit couldn’t be assessed.')
   }
   if (!yourFocus.trim()) {
-    return unavailable('Add a hackathon goal or project interests to compare experience.')
+    return unavailable('Add a hackathon goal or project interests to your profile to compare experience.')
   }
   const shared = sharedKeywords(candidate.experienceSummary, yourFocus)
   if (shared.length === 0) {
     return {
       score: 0,
       available: true,
-      explanation: 'Their experience doesn’t mention your goal or interests.',
+      explanation:
+        'Their building experience doesn’t mention anything from your goal or project interests — no relevant overlap was found.',
       positive: false,
     }
   }
@@ -296,16 +320,28 @@ function describe(fields: MatchingFields): string {
 
 export function scorePreferences(viewer: MatchingFields, candidate: MatchingFields): DimensionResult {
   const directions: Array<{ fit: number; words: string[]; mine: boolean }> = []
-  if (viewer.teammatePreferences.trim() && describe(candidate).trim()) {
+  const viewerHasPrefs = viewer.teammatePreferences.trim().length > 0
+  const candidateHasPrefs = candidate.teammatePreferences.trim().length > 0
+  const candidateHasDetail = describe(candidate).trim().length > 0
+  const viewerHasDetail = describe(viewer).trim().length > 0
+  if (viewerHasPrefs && candidateHasDetail) {
     const words = sharedKeywords(viewer.teammatePreferences, describe(candidate))
     directions.push({ fit: clamp01(words.length / 2), words, mine: true })
   }
-  if (candidate.teammatePreferences.trim() && describe(viewer).trim()) {
+  if (candidateHasPrefs && viewerHasDetail) {
     const words = sharedKeywords(candidate.teammatePreferences, describe(viewer))
     directions.push({ fit: clamp01(words.length / 2), words, mine: false })
   }
   if (directions.length === 0) {
-    return unavailable('Not enough teammate-preference information to compare.')
+    return unavailable(
+      !viewerHasPrefs && !candidateHasPrefs
+        ? 'Neither profile lists teammate preferences yet, so teammate fit couldn’t be assessed.'
+        : !viewerHasPrefs
+          ? 'Add what you’re looking for in teammates to your profile to compare preferences.'
+          : !candidateHasPrefs
+            ? 'They haven’t described what they’re looking for in teammates yet, so teammate fit couldn’t be assessed.'
+            : 'Their profile doesn’t include enough detail to compare teammate preferences.',
+    )
   }
   const score = directions.reduce((sum, d) => sum + d.fit, 0) / directions.length
   const yours = directions.find((d) => d.mine && d.words.length > 0)
@@ -318,7 +354,7 @@ export function scorePreferences(viewer: MatchingFields, candidate: MatchingFiel
   } else if (theirs) {
     explanation = `You fit what they’re looking for in a teammate: ${quoteList(theirs.words)}.`
   } else {
-    explanation = 'Teammate preferences don’t mention anything in the other profile.'
+    explanation = 'Neither side’s teammate preferences mention anything in the other profile yet.'
   }
   return { score, available: true, explanation, positive: score > 0 }
 }
@@ -331,8 +367,8 @@ function tierOf(score: number): Match['tier'] {
   return 'possible'
 }
 
-/** Scores one candidate against the viewer. Deterministic. */
-export function scoreMatch(viewer: MatchingFields, candidate: MatchCandidate): Match {
+/** Scores one candidate against the viewer. Deterministic. Internal: includes the per-category breakdown. */
+export function scoreMatch(viewer: MatchingFields, candidate: MatchCandidate): ScoredMatch {
   const skills = scoreSkills(viewer, candidate)
   const results: Record<MatchDimensionKey, DimensionResult> = {
     skills,
@@ -381,15 +417,27 @@ export function scoreMatch(viewer: MatchingFields, candidate: MatchCandidate): M
 /**
  * Ranks candidates for the viewer: strongest first, ties broken by profile
  * id so the order is reproducible. The viewer's own profile is always
- * excluded, even if it were ever passed in.
+ * excluded, even if it were ever passed in. Internal: results carry the
+ * per-category breakdown; strip it with toPublicMatch() before responding.
  */
 export function rankMatches(
   viewer: MatchingFields,
   viewerProfileId: string,
   candidates: readonly MatchCandidate[],
-): Match[] {
+): ScoredMatch[] {
   return candidates
     .filter((candidate) => candidate.profileId !== viewerProfileId)
     .map((candidate) => scoreMatch(viewer, candidate))
     .sort((a, b) => b.score - a.score || (a.candidate.profileId < b.candidate.profileId ? -1 : a.candidate.profileId > b.candidate.profileId ? 1 : 0))
+}
+
+/** The participant-facing form of a scored match: everything except the internal breakdown. */
+export function toPublicMatch(match: ScoredMatch): Match {
+  return {
+    candidate: match.candidate,
+    score: match.score,
+    tier: match.tier,
+    reasons: match.reasons,
+    relevantSkills: match.relevantSkills,
+  }
 }

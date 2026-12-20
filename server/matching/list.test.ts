@@ -180,6 +180,36 @@ describe('eligibility and isolation', () => {
     }
   })
 
+  it('never exposes the internal scoring dimensions in the response', async () => {
+    const { res, body } = await matchesFor('u1', 'alpha-athon')
+    expect(res.status).toBe(200)
+    expect(body.state).toBe('ready')
+    const text = JSON.stringify(body)
+    for (const internal of [
+      'dimensions',
+      'maxPoints',
+      'points',
+      'weight',
+      'Skill complementarity',
+      'Shared project interests',
+      'Project goal alignment',
+      'Role compatibility',
+      'Experience compatibility',
+      'Teammate preferences',
+    ]) {
+      expect(text).not.toContain(internal)
+    }
+    if (body.state === 'ready') {
+      // Participants get only the overall score, match category, reasons and relevant skills.
+      const match = body.matches[0]
+      expect(Object.keys(match).sort()).toEqual(['candidate', 'reasons', 'relevantSkills', 'score', 'tier'])
+      expect(typeof match.score).toBe('number')
+      expect(['strong', 'good', 'possible']).toContain(match.tier)
+      expect(Array.isArray(match.reasons)).toBe(true)
+      expect(Array.isArray(match.relevantSkills)).toBe(true)
+    }
+  })
+
   it('ignores any hackathon id in the request body: only the slug decides the event', async () => {
     const world = worldClient('u1')
     postState.session = { ok: true, client: world.client, userId: 'u1' }

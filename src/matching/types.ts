@@ -35,6 +35,11 @@ export type DimensionScore = {
   explanation: string
 }
 
+/**
+ * A match as sent to the participant's browser: the candidate, the overall
+ * score, match category, reasons and relevant skills — never the internal
+ * per-category scoring breakdown.
+ */
 export type Match = {
   candidate: MatchCandidate
   /** Deterministic compatibility score, an integer from 0 to 100. */
@@ -44,6 +49,15 @@ export type Match = {
   reasons: string[]
   /** The candidate's skills most relevant to you: ones you don't list first, then shared ones. */
   relevantSkills: string[]
+}
+
+/**
+ * The server-side result of scoring one candidate: a Match plus the internal
+ * per-category breakdown. Never sent to the browser; `toPublicMatch()` strips
+ * it before the matching endpoint responds.
+ */
+export type ScoredMatch = Match & {
+  /** Per-category points, weights and explanations. Internal to the server. */
   dimensions: DimensionScore[]
 }
 

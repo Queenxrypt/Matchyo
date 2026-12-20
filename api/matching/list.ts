@@ -14,6 +14,11 @@
  * Responses (200):
  *   { state: 'ready', hackathon, matches[] }            matches may be empty
  *   { state: 'profile_required', hackathon, profileStatus }
+ *
+ * Each match carries only the overall score, match category, reasons and
+ * relevant skills. The per-category scoring breakdown is internal and is
+ * stripped (toPublicMatch) before responding, so participants cannot retrieve
+ * individual scoring dimensions from this endpoint.
  * Errors: 401 session, 400 bad body, 404 hackathon unavailable / not a
  * member, 429 rate limit, 500 unexpected.
  */
@@ -24,7 +29,7 @@ import { RPC_CONFLICT, RPC_FORBIDDEN } from '../../src/interviews/rpc.js'
 import { errorResponse, jsonResponse, readJsonBody, requireSlug } from '../../server/http.js'
 import { errorName, logEvent } from '../../server/log.js'
 import { loadCandidates } from '../../server/matching/candidates.js'
-import { rankMatches } from '../../server/matching/scoring.js'
+import { rankMatches, toPublicMatch } from '../../server/matching/scoring.js'
 import { loadParticipantContext, loadProfile } from '../../server/participant.js'
 import { allowRequest } from '../../server/rateLimit.js'
 import { userClientFromRequest, type UserClient } from '../../server/session.js'
@@ -84,7 +89,7 @@ export async function handleMatches(
   const response: MatchesResponse = {
     state: 'ready',
     hackathon: event,
-    matches: rankMatches(fieldsOf(profile), profile.id, loaded.candidates),
+    matches: rankMatches(fieldsOf(profile), profile.id, loaded.candidates).map(toPublicMatch),
   }
   return jsonResponse(200, response)
 }

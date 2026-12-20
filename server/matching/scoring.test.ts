@@ -5,10 +5,15 @@ import {
   itemsMatch,
   keywords,
   rankMatches,
+  scoreExperience,
+  scoreGoal,
+  scoreInterests,
   scoreMatch,
+  scorePreferences,
   scoreRoles,
   scoreSkills,
   stem,
+  toPublicMatch,
 } from './scoring'
 
 /**
@@ -146,6 +151,93 @@ describe('missing information', () => {
   })
 })
 
+describe('missing-information explanations', () => {
+  it('says skill fit could not be assessed rather than implying a poor match', () => {
+    expect(scoreSkills(empty, empty).explanation).toBe('Neither profile lists skills yet, so skill fit couldn’t be assessed.')
+    expect(scoreSkills(viewer, empty).explanation).toBe('They haven’t listed any skills yet, so skill fit couldn’t be assessed.')
+    expect(scoreSkills(empty, backendDev).explanation).toBe('Add skills to your profile to compare skills.')
+    for (const result of [scoreSkills(empty, empty), scoreSkills(viewer, empty), scoreSkills(empty, backendDev)]) {
+      expect(result.available).toBe(false)
+      expect(result.score).toBe(0)
+    }
+  })
+
+  it('explains missing interests and a genuine lack of overlap differently', () => {
+    expect(scoreInterests(empty, empty).explanation).toBe(
+      'Neither profile lists project interests yet, so shared interests couldn’t be assessed.',
+    )
+    expect(scoreInterests(viewer, empty).explanation).toBe(
+      'They haven’t listed any project interests yet, so shared interests couldn’t be assessed.',
+    )
+    expect(scoreInterests(empty, backendDev).explanation).toBe('Add project interests to your profile to compare interests.')
+    expect(scoreInterests(viewer, { ...empty, projectInterests: ['Climate'] }).explanation).toBe(
+      'Your project interests don’t overlap.',
+    )
+  })
+
+  it('explains missing goals and a genuine lack of overlap differently', () => {
+    expect(scoreGoal(empty, empty).explanation).toBe(
+      'Neither profile describes a hackathon goal yet, so goal alignment couldn’t be assessed.',
+    )
+    expect(scoreGoal(viewer, empty).explanation).toBe(
+      'They haven’t described a hackathon goal yet, so goal alignment couldn’t be assessed.',
+    )
+    expect(scoreGoal(empty, backendDev).explanation).toBe('Add your hackathon goal to your profile to compare goals.')
+    expect(scoreGoal(viewer, { ...empty, hackathonGoal: 'Grow a community garden.' }).explanation).toBe(
+      'Your hackathon goals don’t mention the same topics yet.',
+    )
+  })
+
+  it('explains missing roles', () => {
+    expect(scoreRoles(empty, empty).explanation).toBe('Neither profile lists preferred roles yet, so role fit couldn’t be assessed.')
+    expect(scoreRoles(viewer, empty).explanation).toBe('They haven’t listed a preferred role yet, so role fit couldn’t be assessed.')
+    expect(scoreRoles(empty, backendDev).explanation).toBe('Add your preferred roles to your profile to compare roles.')
+  })
+
+  it('distinguishes missing experience information from a completed comparison with no overlap', () => {
+    // Missing information: fit could not be assessed.
+    expect(scoreExperience(viewer, empty).explanation).toBe(
+      'They haven’t described their building experience yet, so experience fit couldn’t be assessed.',
+    )
+    expect(scoreExperience(empty, backendDev).explanation).toBe(
+      'Add a hackathon goal or project interests to your profile to compare experience.',
+    )
+    // Both profiles have the information; the comparison ran and found nothing.
+    const result = scoreExperience(viewer, { ...empty, experienceSummary: 'Organised community meetups.' })
+    expect(result.available).toBe(true)
+    expect(result.score).toBe(0)
+    expect(result.explanation).toBe(
+      'Their building experience doesn’t mention anything from your goal or project interests — no relevant overlap was found.',
+    )
+    expect(result.explanation).not.toMatch(/couldn’t be assessed/)
+    expect(result.explanation).not.toBe('Their experience doesn’t mention your goal or interests.')
+  })
+
+  it('explains missing teammate preferences and a genuine lack of overlap differently', () => {
+    expect(scorePreferences(empty, empty).explanation).toBe(
+      'Neither profile lists teammate preferences yet, so teammate fit couldn’t be assessed.',
+    )
+    expect(scorePreferences(empty, backendDev).explanation).toBe(
+      'Add what you’re looking for in teammates to your profile to compare preferences.',
+    )
+    expect(scorePreferences(viewer, empty).explanation).toBe(
+      'They haven’t described what they’re looking for in teammates yet, so teammate fit couldn’t be assessed.',
+    )
+    expect(
+      scorePreferences(
+        { ...empty, teammatePreferences: 'A backend developer.' },
+        { ...empty, teammatePreferences: 'A patient designer.' },
+      ).explanation,
+    ).toBe('Their profile doesn’t include enough detail to compare teammate preferences.')
+    expect(
+      scorePreferences(
+        { ...empty, teammatePreferences: 'A backend developer.' },
+        { ...empty, skills: ['Watercolor'], teammatePreferences: 'A backend developer.' },
+      ).explanation,
+    ).toBe('Neither side’s teammate preferences mention anything in the other profile yet.')
+  })
+})
+
 describe('roles', () => {
   const v = { ...empty, preferredRoles: ['Frontend development'] }
   it('scores open and undecided roles as partial matches', () => {
@@ -196,6 +288,23 @@ describe('text matching helpers', () => {
 
   it('drops filler words from keywords', () => {
     expect(keywords('I want to build something really great for the hackathon')).toEqual([])
+  })
+})
+
+describe('toPublicMatch', () => {
+  it('keeps the participant-facing fields and drops the internal breakdown', () => {
+    const scored = scoreMatch(viewer, backendDev)
+    const publicMatch = toPublicMatch(scored)
+    expect(publicMatch).toEqual({
+      candidate: scored.candidate,
+      score: scored.score,
+      tier: scored.tier,
+      reasons: scored.reasons,
+      relevantSkills: scored.relevantSkills,
+    })
+    expect((publicMatch as Record<string, unknown>).dimensions).toBeUndefined()
+    expect(JSON.stringify(publicMatch)).not.toContain('dimensions')
+    expect(JSON.stringify(publicMatch)).not.toContain('Skill complementarity')
   })
 })
 
