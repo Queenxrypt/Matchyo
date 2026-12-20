@@ -6,6 +6,7 @@ import type {
   HackathonUpdate,
   Prize,
 } from '../lib/database.types'
+import type { Interview, ParticipantProfile } from '../interviews/types'
 
 export type { HackathonInsert, HackathonUpdate, Prize }
 
@@ -22,4 +23,8 @@ export type AdminRole = AdminRoleRow
 export type MyHackathon = {
   membership: Pick<HackathonMembership, 'id' | 'hackathon_id' | 'joined_at'>
   hackathon: Hackathon
+  /** The member's interview for this membership (null before it starts). */
+  interview: Interview | null
+  /** The member's extracted/confirmed profile (null before generation). */
+  profile: ParticipantProfile | null
 }

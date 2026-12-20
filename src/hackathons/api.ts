@@ -1,4 +1,5 @@
 import { getSupabase } from '../lib/supabase'
+import type { Interview, ParticipantProfile } from '../interviews/types'
 import { hackathonErrorMessage } from './errors'
 import type { Hackathon, HackathonInsert, HackathonMembership, HackathonUpdate, MyHackathon } from './types'
 
@@ -48,21 +49,30 @@ export async function getMyMembership(
   return data ?? null
 }
 
-/** All hackathons the current user has joined. Requires a session. */
+/** All hackathons the current user has joined, with their interview/profile state. Requires a session. */
 export async function listMyHackathons(userId: string): Promise<MyHackathon[]> {
   const { data, error } = await getSupabase()
     .from('hackathon_memberships')
-    .select('id, hackathon_id, joined_at, hackathons(*)')
+    // Embedded one-to-one reads (unique membership_id) run under RLS: the
+    // caller only ever sees their own interview and profile.
+    .select('id, hackathon_id, joined_at, hackathons(*), interviews(*), participant_profiles(*)')
     .eq('user_id', userId)
     .order('joined_at', { ascending: false })
   if (error) throw error
   return (data ?? [])
-    .filter((row): row is { id: string; hackathon_id: string; joined_at: string; hackathons: Hackathon } =>
-      Boolean(row.hackathons),
-    )
+    .filter((row): row is {
+      id: string
+      hackathon_id: string
+      joined_at: string
+      hackathons: Hackathon
+      interviews: Interview | null
+      participant_profiles: ParticipantProfile | null
+    } => Boolean(row.hackathons))
     .map((row) => ({
       membership: { id: row.id, hackathon_id: row.hackathon_id, joined_at: row.joined_at },
       hackathon: row.hackathons,
+      interview: row.interviews ?? null,
+      profile: row.participant_profiles ?? null,
     }))
 }
 

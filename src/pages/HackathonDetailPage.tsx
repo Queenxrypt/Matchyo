@@ -7,6 +7,8 @@ import { FormAlert } from '../components/FormAlert'
 import { LoadingScreen } from '../components/LoadingScreen'
 import { Spinner } from '../components/Spinner'
 import { getHackathonBySlug, getMyMembership, joinHackathon } from '../hackathons/api'
+import { loadMyInterviewByMembership } from '../interviews/api'
+import type { Interview, ParticipantProfile } from '../interviews/types'
 import { hackathonErrorMessage } from '../hackathons/errors'
 import {
   formatDateTime,
@@ -51,6 +53,57 @@ function TimeWithLocal({ iso, timeZone }: { iso: string; timeZone?: string | nul
   )
 }
 
+/** Next-step CTA for a member: interview, profile review, or confirmed profile. */
+function InterviewFlowActions({
+  slug,
+  state,
+}: {
+  slug: string
+  state: { interview: Interview | null; profile: ParticipantProfile | null } | null
+}) {
+  if (!state) return null
+  if (state.profile?.status === 'confirmed') {
+    return (
+      <div className="space-y-2">
+        <span className="inline-flex items-center rounded-full border border-orange/60 bg-orange/15 px-2.5 py-0.5 text-xs font-medium text-orange">
+          Profile confirmed
+        </span>
+        <div>
+          <ButtonRouteLink to={`/hackathons/${slug}/profile`} variant="outline" size="sm">
+            View your profile
+          </ButtonRouteLink>
+        </div>
+      </div>
+    )
+  }
+  if (state.interview?.status === 'completed') {
+    return (
+      <div className="space-y-2">
+        <div>
+          <ButtonRouteLink to={`/hackathons/${slug}/profile`} variant="primary" size="sm">
+            Review your profile
+          </ButtonRouteLink>
+        </div>
+        <p className="text-xs leading-relaxed text-grey">
+          Confirm your profile to become eligible for teammate matching.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-2">
+      <div>
+        <ButtonRouteLink to={`/hackathons/${slug}/interview`} variant="primary" size="sm">
+          {state.interview ? 'Resume your interview' : 'Start your interview'}
+        </ButtonRouteLink>
+      </div>
+      <p className="text-xs leading-relaxed text-grey">
+        A short interview builds your profile for this hackathon.
+      </p>
+    </div>
+  )
+}
+
 /**
  * Public details for one hackathon. Drafts are invisible here (RLS), so a draft
  * slug looks like "not found" to everyone except admins loading their own copy.
@@ -65,6 +118,10 @@ export function HackathonDetailPage() {
   const [hackathon, setHackathon] = useState<Hackathon | null>(null)
 
   const [membership, setMembership] = useState<HackathonMembership | null>(null)
+  const [interviewState, setInterviewState] = useState<{
+    interview: Interview | null
+    profile: ParticipantProfile | null
+  } | null>(null)
   const [busy, setBusy] = useState<'join' | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -116,6 +173,24 @@ export function HackathonDetailPage() {
       cancelled = true
     }
   }, [hackathon, status, user])
+
+  // The member's own interview/profile status (RLS reads) for the next-step CTA.
+  useEffect(() => {
+    if (!membership) return
+    let cancelled = false
+    // Deliberate fetch-on-membership (see HackathonsPage).
+    // oxlint-disable-next-line react/set-state-in-effect
+    void loadMyInterviewByMembership(membership.id)
+      .then((state) => {
+        if (!cancelled) setInterviewState(state)
+      })
+      .catch(() => {
+        if (!cancelled) setInterviewState(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [membership])
 
   async function handleJoin() {
     if (!hackathon || !user || busy) return
@@ -271,9 +346,13 @@ export function HackathonDetailPage() {
             {actionError && <FormAlert>{actionError}</FormAlert>}
 
             {membership ? (
-              <p className="text-sm text-warm-white/85">
-                You’ve joined this hackathon{membership.joined_at ? ` on ${formatDateTime(membership.joined_at)}` : ''}.
-              </p>
+              <>
+                <p className="text-sm text-warm-white/85">
+                  You’ve joined this hackathon
+                  {membership.joined_at ? ` on ${formatDateTime(membership.joined_at)}` : ''}.
+                </p>
+                <InterviewFlowActions slug={hackathon.slug} state={interviewState} />
+              </>
             ) : status !== 'authenticated' ? (
               <>
                 <p className="text-sm text-warm-white/70">Sign in to join this hackathon's teammate pool.</p>

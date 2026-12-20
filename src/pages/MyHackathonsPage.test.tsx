@@ -39,6 +39,8 @@ const hackathon: Hackathon = {
 const item: MyHackathon = {
   membership: { id: 'm1', hackathon_id: 'h1', joined_at: '2026-12-18T10:00:00Z' },
   hackathon,
+  interview: null,
+  profile: null,
 }
 
 beforeEach(() => {
@@ -70,5 +72,61 @@ describe('MyHackathonsPage', () => {
     renderWithAuth(<MyHackathonsPage />)
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('offers the next step per membership: start, resume, review or view profile', async () => {
+    const started: MyHackathon = {
+      ...item,
+      interview: {
+        id: 'i1',
+        membership_id: 'm1',
+        status: 'in_progress',
+        current_core_index: 2,
+        follow_ups_used: 1,
+        started_at: '2026-12-18T10:00:00Z',
+        completed_at: null,
+        extraction_completed_at: null,
+        extraction_claimed_at: null,
+        extraction_claim_expires_at: null,
+        extraction_claim_token: null,
+        extraction_attempts: 0,
+        extraction_last_attempt_at: null,
+        updated_at: '2026-12-18T11:00:00Z',
+      },
+      profile: null,
+    }
+    mockList.mockResolvedValue([started])
+    renderWithAuth(<MyHackathonsPage />)
+    const resume = await screen.findByRole('link', { name: 'Resume interview' })
+    expect(resume.getAttribute('href')).toBe('/hackathons/test-hackathon/interview')
+
+    const completed: MyHackathon = { ...started, interview: { ...started.interview!, status: 'completed', completed_at: '2026-12-18T12:00:00Z' } }
+    mockList.mockResolvedValue([completed])
+    renderWithAuth(<MyHackathonsPage />)
+    expect(await screen.findByRole('link', { name: 'Review your profile' })).toBeTruthy()
+
+    const confirmed: MyHackathon = {
+      ...completed,
+      profile: {
+        id: 'p1',
+        membership_id: 'm1',
+        interview_id: 'i1',
+        status: 'confirmed',
+        skills: ['TypeScript'],
+        project_interests: [],
+        experience_summary: 'Two years.',
+        preferred_roles: [],
+        hackathon_goal: 'Ship it.',
+        teammate_preferences: 'Clear writers.',
+        extracted_at: '2026-12-18T12:30:00Z',
+        edited_at: null,
+        confirmed_at: '2026-12-18T13:00:00Z',
+        updated_at: '2026-12-18T13:00:00Z',
+      },
+    }
+    mockList.mockResolvedValue([confirmed])
+    renderWithAuth(<MyHackathonsPage />)
+    const view = await screen.findByRole('link', { name: 'View profile' })
+    expect(view.getAttribute('href')).toBe('/hackathons/test-hackathon/profile')
   })
 })

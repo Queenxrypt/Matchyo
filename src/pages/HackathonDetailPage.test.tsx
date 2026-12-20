@@ -12,11 +12,17 @@ vi.mock('../hackathons/api', () => ({
   joinHackathon: vi.fn(),
 }))
 
+vi.mock('../interviews/api', () => ({
+  loadMyInterviewByMembership: vi.fn(),
+}))
+
 import { getHackathonBySlug, getMyMembership, joinHackathon } from '../hackathons/api'
+import { loadMyInterviewByMembership } from '../interviews/api'
 
 const mockGet = vi.mocked(getHackathonBySlug)
 const mockMembership = vi.mocked(getMyMembership)
 const mockJoin = vi.mocked(joinHackathon)
+const mockInterviewState = vi.mocked(loadMyInterviewByMembership)
 
 const hackathon: Hackathon = {
   id: 'h1',
@@ -78,6 +84,7 @@ function renderAtSlug(options: { status?: AuthContextValue['status']; user?: typ
 beforeEach(() => {
   vi.clearAllMocks()
   mockMembership.mockResolvedValue(null)
+  mockInterviewState.mockResolvedValue({ interview: null, profile: null })
   mockGet.mockResolvedValue(hackathon)
 })
 
@@ -179,6 +186,46 @@ describe('HackathonDetailPage', () => {
     renderAtSlug()
     expect(await screen.findByText(/You’ve joined this hackathon on/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Join hackathon' })).toBeNull()
+  })
+
+  it('offers members the interview next step, then profile review once the interview is done', async () => {
+    mockMembership.mockResolvedValue(membership)
+    renderAtSlug()
+    const start = await screen.findByRole('link', { name: 'Start your interview' })
+    expect(start.getAttribute('href')).toBe('/hackathons/test-hackathon/interview')
+
+    const inProgress = {
+      interview: {
+        id: 'i1',
+        membership_id: 'm1',
+        status: 'in_progress' as const,
+        current_core_index: 3,
+        follow_ups_used: 0,
+        started_at: '2026-12-18T10:00:00Z',
+        completed_at: null,
+        extraction_completed_at: null,
+        extraction_claimed_at: null,
+        extraction_claim_expires_at: null,
+        extraction_claim_token: null,
+        extraction_attempts: 0,
+        extraction_last_attempt_at: null,
+        updated_at: '2026-12-18T11:00:00Z',
+      },
+      profile: null,
+    }
+    mockInterviewState.mockResolvedValue(inProgress)
+    renderAtSlug()
+    const resume = await screen.findByRole('link', { name: 'Resume your interview' })
+    expect(resume.getAttribute('href')).toBe('/hackathons/test-hackathon/interview')
+
+    mockInterviewState.mockResolvedValue({
+      interview: { ...inProgress.interview, status: 'completed' as const, completed_at: '2026-12-18T12:00:00Z' },
+      profile: null,
+    })
+    renderAtSlug()
+    const review = await screen.findByRole('link', { name: 'Review your profile' })
+    expect(review.getAttribute('href')).toBe('/hackathons/test-hackathon/profile')
+    expect(screen.getByText(/Confirm your profile to become eligible/)).toBeTruthy()
   })
 
   it('explains when joining is unavailable', async () => {

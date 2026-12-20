@@ -3,10 +3,12 @@ import { RedirectIfAuthenticated, RequireAdmin, RequireAuth } from '../auth/Rout
 import { DashboardPage } from '../pages/DashboardPage'
 import { HackathonDetailPage } from '../pages/HackathonDetailPage'
 import { HackathonsPage } from '../pages/HackathonsPage'
+import { InterviewPage } from '../pages/InterviewPage'
 import { LandingPage } from '../pages/LandingPage'
 import { LoginPage } from '../pages/LoginPage'
 import { MyHackathonsPage } from '../pages/MyHackathonsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { ProfileReviewPage } from '../pages/ProfileReviewPage'
 import { SignupPage } from '../pages/SignupPage'
 import { AdminHackathonFormPage } from '../pages/admin/AdminHackathonFormPage'
 import { AdminHackathonsPage } from '../pages/admin/AdminHackathonsPage'
@@ -35,6 +37,9 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'dashboard', element: <DashboardPage /> },
           { path: 'my-hackathons', element: <MyHackathonsPage /> },
+          // Event-specific interview and profile (participant data; sign-in required).
+          { path: 'hackathons/:slug/interview', element: <InterviewPage /> },
+          { path: 'hackathons/:slug/profile', element: <ProfileReviewPage /> },
         ],
       },
       {

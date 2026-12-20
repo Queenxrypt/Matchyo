@@ -10,6 +10,22 @@ import { hackathonErrorMessage } from '../hackathons/errors'
 import { formatDateTime } from '../hackathons/logic'
 import type { MyHackathon } from '../hackathons/types'
 
+/** The next step for this membership: interview, profile review, or viewing a confirmed profile. */
+function nextStepCta(item: MyHackathon): { to: string; label: string; primary: boolean } {
+  const slug = item.hackathon.slug
+  if (item.profile?.status === 'confirmed') {
+    return { to: `/hackathons/${slug}/profile`, label: 'View profile', primary: false }
+  }
+  if (item.interview?.status === 'completed') {
+    return { to: `/hackathons/${slug}/profile`, label: 'Review your profile', primary: true }
+  }
+  return {
+    to: `/hackathons/${slug}/interview`,
+    label: item.interview ? 'Resume interview' : 'Start interview',
+    primary: true,
+  }
+}
+
 /** The hackathons the signed-in participant has joined. */
 export function MyHackathonsPage() {
   const { user } = useAuth()
@@ -67,12 +83,22 @@ export function MyHackathonsPage() {
       )}
       {phase === 'ready' && items.length > 0 && (
         <ul className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {items.map(({ membership, hackathon }) => (
-            <li key={membership.id} className="flex flex-col gap-2">
-              <HackathonCard hackathon={hackathon} joined className="w-full" />
-              <p className="px-2 text-xs text-grey">Joined {formatDateTime(membership.joined_at)}</p>
-            </li>
-          ))}
+          {items.map((item) => {
+            const cta = nextStepCta(item)
+            return (
+              <li key={item.membership.id} className="flex flex-col gap-2">
+                <HackathonCard hackathon={item.hackathon} joined className="w-full" />
+                <p className="px-2 text-xs text-grey">
+                  Joined {formatDateTime(item.membership.joined_at)}
+                </p>
+                <div className="px-2">
+                  <ButtonRouteLink to={cta.to} variant={cta.primary ? 'primary' : 'outline'} size="sm">
+                    {cta.label}
+                  </ButtonRouteLink>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </Container>
