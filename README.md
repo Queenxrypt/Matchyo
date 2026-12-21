@@ -323,7 +323,3 @@ Route guards are a navigation convenience, not a security boundary. See [`api/RE
 ## Buildathon acknowledgement
 
 Matchyo was created for the **Fireworks Ultra-fast Buildathon**, in the **Indie track**, using Fireworks Nexus in the development workflow and Fireworks AI in the running product.
-
-## License
-
-This repository does not include a license file yet. No open-source license has been granted.
